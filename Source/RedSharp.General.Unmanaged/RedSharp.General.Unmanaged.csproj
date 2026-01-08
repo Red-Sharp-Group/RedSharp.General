@@ -3,7 +3,6 @@
   
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetFramework)</TargetFrameworks>
-    <Configurations>Debug;Release;Debug(NetFramework);Debug(NetCore)</Configurations>
     <AssemblyTitle>Red Sharp: Unmanaged memory utilization library</AssemblyTitle>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks> 
   </PropertyGroup>

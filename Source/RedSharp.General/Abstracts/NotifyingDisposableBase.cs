@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
+using RedSharp.General.Helpers;
 using RedSharp.General.Interfaces;
 using RedSharp.General.Models;
 
@@ -17,27 +16,11 @@ namespace RedSharp.General.Abstracts
         /// <inheritdoc/>
         protected internal override void SafeDispose(bool manual)
         {
-            try
-            {
-                Disposing.Invoke(this, manual ? DisposeEventArgs.Manually : DisposeEventArgs.Finalized);
-            }
-            catch (Exception exception)
-            {
-                Trace.WriteLine(exception.Message);
-                Trace.WriteLine(exception.StackTrace);
-            }
+            Disposing.InvokeSafe(this, manual ? DisposeEventArgs.Manually : DisposeEventArgs.Finalized);
 
             base.SafeDispose(manual);
 
-            try
-            {
-                Disposed.Invoke(this, manual ? DisposeEventArgs.Manually : DisposeEventArgs.Finalized);
-            }
-            catch (Exception exception)
-            {
-                Trace.WriteLine(exception.Message);
-                Trace.WriteLine(exception.StackTrace);
-            }
+            Disposed.InvokeSafe(this, manual ? DisposeEventArgs.Manually : DisposeEventArgs.Finalized);
         }
     }
 }
