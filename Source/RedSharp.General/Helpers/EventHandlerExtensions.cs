@@ -1,16 +1,15 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RedSharp.General.Helpers
 {
     public static class EventHandlerExtensions
     {
+        /// <summary>
+        /// Calls the event in the try {...} catch {...}
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void InvokeSafe(this EventHandler @event, object sender)
         {
@@ -28,15 +27,30 @@ namespace RedSharp.General.Helpers
             }
         }
 
-
+        /// <summary>
+        /// Calls the event in the try {...} catch {...}
+        /// </summary>
+        /// <remarks>
+        /// The method receives the argument creation function, that will not be called if there is no subscribers to the event
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void InvokeSafe<TArgument>(this EventHandler<TArgument> @event, object sender, Func<TArgument> argumentsCreator)
+        {
+            if (@event != null)
+                InvokeSafe(@event, sender, argumentsCreator.Invoke());
+        }
+
+        /// <summary>
+        /// Calls the event in the try {...} catch {...}
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void InvokeSafe<TArgument>(this EventHandler<TArgument> @event, object sender, TArgument argument)
         {
             if (@event != null)
             {
                 try
                 {
-                    @event.Invoke(sender, argumentsCreator.Invoke());
+                    @event.Invoke(sender, argument);
                 }
                 catch (Exception exception)
                 {
@@ -46,7 +60,10 @@ namespace RedSharp.General.Helpers
             }
         }
 
-
+        /// <summary>
+        /// Calls the event in the try {...} catch {...}
+        /// <br/>Specially optimized version for the <see cref="PropertyChangingEventHandler"/>
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void InvokeSafe(this PropertyChangingEventHandler @event, object sender, string property)
         {
@@ -66,6 +83,7 @@ namespace RedSharp.General.Helpers
             }
         }
 
+        /// <inheritdoc cref="InvokeSafe(PropertyChangingEventHandler, object, string)"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void InvokeSafe(this PropertyChangingEventHandler @event, object sender, PropertyChangingEventArgs arguments)
         {
@@ -84,6 +102,10 @@ namespace RedSharp.General.Helpers
         }
 
 
+        /// <summary>
+        /// Calls the event in the try {...} catch {...}
+        /// <br/>Specially optimized version for the <see cref="PropertyChangedEventHandler"/>
+        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void InvokeSafe(this PropertyChangedEventHandler @event, object sender, string property)
         {
@@ -103,6 +125,7 @@ namespace RedSharp.General.Helpers
             }
         }
 
+        /// <inheritdoc cref="InvokeSafe(PropertyChangedEventHandler, object, string)"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void InvokeSafe(this PropertyChangedEventHandler @event, object sender, PropertyChangedEventArgs arguments)
         {

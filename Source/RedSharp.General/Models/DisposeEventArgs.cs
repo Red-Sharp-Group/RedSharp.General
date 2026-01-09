@@ -7,8 +7,14 @@ namespace RedSharp.General.Models
     /// </summary>
     public class DisposeEventArgs : EventArgs
     {
+        /// <summary>
+        /// The cached result with the <see cref="IsManual"/> true
+        /// </summary>
         public static readonly DisposeEventArgs Manually = new DisposeEventArgs(true);
 
+        /// <summary>
+        /// The cached result with the <see cref="IsManual"/> false
+        /// </summary>
         public static readonly DisposeEventArgs Finalized = new DisposeEventArgs(false);
 
         public DisposeEventArgs(bool isManual)

@@ -25,8 +25,6 @@ namespace RedSharp.General.Abstracts
             SafeDispose(true);
 
             GC.SuppressFinalize(this);
-
-            IsDisposed = true;
         }
 
         /// <summary>
@@ -46,6 +44,8 @@ namespace RedSharp.General.Abstracts
                 Trace.WriteLine(exception.Message);
                 Trace.WriteLine(exception.StackTrace);
             }
+
+            IsDisposed = true;
         }
 
         /// <summary>
