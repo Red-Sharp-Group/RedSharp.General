@@ -103,6 +103,9 @@
   <data name="Exception_WrongObjectType" xml:space="preserve">
     <value>The input object has incorrect type.</value>
   </data>
+  <data name="Exception_ValueIsNotEqual" xml:space="preserve">
+    <value>The input value: {0} - has to be equal to {1}.</value>
+  </data>
   <data name="Exception_ValueIsEqual" xml:space="preserve">
     <value>The input value: {0} - cannot be equal to {1}.</value>
   </data>

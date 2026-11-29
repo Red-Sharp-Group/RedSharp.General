@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using RedSharp.General.Abstracts;
 
 namespace RedSharp.General.Tests.Entities
@@ -13,6 +15,93 @@ namespace RedSharp.General.Tests.Entities
         private class DisposableWithException : DisposableBase
         {
             protected override void InternalDispose(bool manual) => throw new Exception();
+        }
+
+        private class CountingDisposable : DisposableBase
+        {
+            public int DisposeCount;
+
+            protected override void InternalDispose(bool manual) => Interlocked.Increment(ref DisposeCount);
+        }
+
+        private class RecursiveDisposable : DisposableBase
+        {
+            public int DisposeCount;
+
+            protected override void InternalDispose(bool manual)
+            {
+                DisposeCount++;
+
+                Dispose();
+            }
+        }
+
+        private class DependentDisposable : DisposableBase
+        {
+            private readonly DisposableBase _owner;
+
+            public DependentDisposable(DisposableBase owner) => _owner = owner;
+
+            public bool IsInternalDisposeCalled { get; private set; }
+
+            public override bool IsDisposed => base.IsDisposed || _owner.IsDisposed;
+
+            protected override void InternalDispose(bool manual) => IsInternalDisposeCalled = true;
+        }
+
+        [Test]
+        public void Dispose_CallTwice_InternalDisposeCalledOnce()
+        {
+            // Arrange
+            var item = new CountingDisposable();
+
+            // Act
+            item.Dispose();
+            item.Dispose();
+
+            // Assert
+            Assert.That(item.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Dispose_CallFromInternalDispose_InternalDisposeCalledOnce()
+        {
+            // Arrange
+            var item = new RecursiveDisposable();
+
+            // Act
+            item.Dispose();
+
+            // Assert
+            Assert.That(item.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Dispose_CallConcurrently_InternalDisposeCalledOnce()
+        {
+            // Arrange
+            var item = new CountingDisposable();
+
+            // Act
+            Parallel.For(0, 64, _ => item.Dispose());
+
+            // Assert
+            Assert.That(item.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Dispose_OverriddenIsDisposedAlreadyTrue_InternalDisposeIsCalled()
+        {
+            // Arrange
+            var owner = new SimpleDisposable();
+            var item = new DependentDisposable(owner);
+
+            // Act
+            owner.Dispose();
+            item.Dispose();
+
+            // Assert
+            Assert.That(item.IsInternalDisposeCalled, Is.True);
         }
 
         [Test]

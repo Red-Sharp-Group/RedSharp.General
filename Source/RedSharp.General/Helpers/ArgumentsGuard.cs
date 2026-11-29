@@ -116,7 +116,7 @@ namespace RedSharp.General.Helpers
 #endif
         {
             if (string.IsNullOrEmpty(value))
-                throw new ArgumentException(name, Resource.Exception_StringIsNullOrEmpty);
+                throw new ArgumentException(Resource.Exception_StringIsNullOrEmpty, name);
         }
 
         /// <summary>
@@ -132,7 +132,7 @@ namespace RedSharp.General.Helpers
 #endif
         {
             if (string.IsNullOrWhiteSpace(value))
-                throw new ArgumentException(name, Resource.Exception_StringIsNullOrWhiteSpace);
+                throw new ArgumentException(Resource.Exception_StringIsNullOrWhiteSpace, name);
         }
 
         //=========================================================================//
@@ -151,7 +151,7 @@ namespace RedSharp.General.Helpers
 #endif
         {
             if (value == null || !value.Any())
-                throw new ArgumentException(name, Resource.Exception_CollectionIsNullOrEmpty);
+                throw new ArgumentException(Resource.Exception_CollectionIsNullOrEmpty, name);
         }
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace RedSharp.General.Helpers
             where TItem : class
         {
             if (value == null || value.All(item => item == null))
-                throw new ArgumentException(name, Resource.Exception_CollectionIsNullOrWhiteSpace);
+                throw new ArgumentException(Resource.Exception_CollectionIsNullOrWhiteSpace, name);
         }
     }
 }
