@@ -1,6 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="$(SolutionDir)..\Builds\Properties\NetSdk.props" />
-  
+﻿<Project Sdk="Microsoft.NET.Sdk">  
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetStandard);$(TargetNetFramework)</TargetFrameworks>
     <AssemblyTitle>Red Sharp: General purpose library</AssemblyTitle>

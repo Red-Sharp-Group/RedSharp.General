@@ -1,0 +1,34 @@
+<Project>
+  <PropertyGroup>
+    <MainDirectory>$(MSBuildThisFileDirectory)</MainDirectory>
+    <BuildsDirectory>$(MainDirectory)Builds\</BuildsDirectory>
+    <SourceDirectory>$(MainDirectory)Source\</SourceDirectory>
+    <PropertiesDirectory>$(BuildsDirectory)Properties\</PropertiesDirectory>
+	
+    <ProjectBuildDirectory>$(BuildsDirectory)Debug\$(MSBuildProjectName)\</ProjectBuildDirectory>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(Configuration.Contains('Release'))">
+    <ProjectBuildDirectory>$(BuildsDirectory)Release\$(MSBuildProjectName)\</ProjectBuildDirectory>
+  </PropertyGroup>
+  
+  <Import Project="$(MainDirectory)Product.props" />
+  <Import Project="$(PropertiesDirectory)NetSdk.props" />
+  
+  <!--==================================================-->
+  <!--Include License and Product info files to the project-->
+  <ItemGroup>
+    <None Include="$(MainDirectory)LICENSE" 
+          Pack="true" 
+          PackagePath="\" />
+    
+    <None Include="$(MSBuildThisFileDirectory)Product.props"
+          Link="Product.props" />
+  </ItemGroup>
+  
+  <PropertyGroup>
+    <OutDir>$(ProjectBuildDirectory)$(TargetFramework)\</OutDir>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageOutputPath>$(ProjectBuildDirectory)nupkg\</PackageOutputPath>
+  </PropertyGroup>
+</Project>

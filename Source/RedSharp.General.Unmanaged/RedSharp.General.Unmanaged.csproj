@@ -1,6 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="$(SolutionDir)..\Builds\Properties\NetSdk.props" />
-  
+﻿<Project Sdk="Microsoft.NET.Sdk">  
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetFramework)</TargetFrameworks>
     <AssemblyTitle>Red Sharp: Unmanaged memory utilization library</AssemblyTitle>
