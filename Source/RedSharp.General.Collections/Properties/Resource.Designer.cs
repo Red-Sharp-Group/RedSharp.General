@@ -70,6 +70,42 @@ namespace RedSharp.General.Collections.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The collection was modified, the enumeration cannot be continued..
+        /// </summary>
+        internal static string Exception_CollectionWasModified {
+            get {
+                return ResourceManager.GetString("Exception_CollectionWasModified", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An item with the same key has already been added..
+        /// </summary>
+        internal static string Exception_KeyAlreadyExists {
+            get {
+                return ResourceManager.GetString("Exception_KeyAlreadyExists", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The stream cannot seek, it can be enumerated only once..
+        /// </summary>
+        internal static string Exception_StreamCannotBeEnumeratedAgain {
+            get {
+                return ResourceManager.GetString("Exception_StreamCannotBeEnumeratedAgain", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The record was removed from the table, it cannot be used anymore..
+        /// </summary>
+        internal static string Exception_TableRecordIsRemoved {
+            get {
+                return ResourceManager.GetString("Exception_TableRecordIsRemoved", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Compatible bit count is in the range: 1, 2, 4, 8..
         /// </summary>
         internal static string Exception_IncompatibleBitCount {

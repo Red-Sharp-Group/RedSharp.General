@@ -134,4 +134,16 @@
   <data name="Exception_IncompatibleValueForBitCount" xml:space="preserve">
     <value>The value is bigger than maximum for the chosen bit count.</value>
   </data>
+  <data name="Exception_CollectionWasModified" xml:space="preserve">
+    <value>The collection was modified, the enumeration cannot be continued.</value>
+  </data>
+  <data name="Exception_KeyAlreadyExists" xml:space="preserve">
+    <value>An item with the same key has already been added.</value>
+  </data>
+  <data name="Exception_TableRecordIsRemoved" xml:space="preserve">
+    <value>The record was removed from the table, it cannot be used anymore.</value>
+  </data>
+  <data name="Exception_StreamCannotBeEnumeratedAgain" xml:space="preserve">
+    <value>The stream cannot seek, it can be enumerated only once.</value>
+  </data>
 </root>
