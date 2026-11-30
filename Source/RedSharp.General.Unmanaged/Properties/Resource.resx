@@ -103,8 +103,17 @@
   <data name="Exception_IsAlreadyAllocated" xml:space="preserve">
     <value>The memory for the structure is already allocated.</value>
   </data>
+  <data name="Exception_IsNotHandleOwner" xml:space="preserve">
+    <value>This object is not the owner of the memory handle.</value>
+  </data>
   <data name="Exception_AllocationFailed" xml:space="preserve">
     <value>The allocation method returned an unexpected result.</value>
+  </data>
+  <data name="Exception_ArrayIsTooSmall" xml:space="preserve">
+    <value>The destination array is too small to copy all items.</value>
+  </data>
+  <data name="Exception_CollectionWasModified" xml:space="preserve">
+    <value>The collection was modified, the enumeration cannot be continued.</value>
   </data>
   <data name="Exception_AlreadyHasHandle" xml:space="preserve">
     <value>The handle for the object is already initialized.</value>
@@ -121,10 +130,28 @@
   <data name="Exception_SizeIsTooBigForStream" xml:space="preserve">
     <value>The input size is too big for the stream object, the long.MaxValue is maximum.</value>
   </data>
+  <data name="Exception_StreamCannotBeExpanded" xml:space="preserve">
+    <value>The stream cannot be expanded: the data does not fit the unmanaged memory.</value>
+  </data>
+  <data name="Exception_StreamSeekBeforeBegin" xml:space="preserve">
+    <value>An attempt was made to move the position before the beginning of the stream.</value>
+  </data>
   <data name="Exception_PosixCannotCreateSharedObject" xml:space="preserve">
     <value>Failed to create shared memory object: {0}</value>
   </data>
   <data name="Exception_PosixCannotTruncateSharedObject" xml:space="preserve">
     <value>Failed to truncate shared memory object: {0}</value>
+  </data>
+  <data name="Exception_PosixCannotMapSharedObject" xml:space="preserve">
+    <value>Failed to map shared memory object: {0}</value>
+  </data>
+  <data name="Exception_PosixSharedNameHasSlash" xml:space="preserve">
+    <value>The shared memory object name cannot contain '/' except the first character.</value>
+  </data>
+  <data name="Exception_PosixSharedNameIsTooLong" xml:space="preserve">
+    <value>The shared memory object name cannot be longer than {0} characters on this platform.</value>
+  </data>
+  <data name="Exception_SharedObjectIsTooSmall" xml:space="preserve">
+    <value>The existing shared memory object "{0}" is smaller than {1} bytes.</value>
   </data>
 </root>

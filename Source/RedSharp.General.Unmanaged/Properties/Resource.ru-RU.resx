@@ -103,8 +103,17 @@
   <data name="Exception_IsAlreadyAllocated" xml:space="preserve">
     <value>Оперативная память для структуры уже была выделена.</value>
   </data>
+  <data name="Exception_IsNotHandleOwner" xml:space="preserve">
+    <value>Этот объект не является владельцем дескриптора памяти.</value>
+  </data>
   <data name="Exception_AllocationFailed" xml:space="preserve">
     <value>Метод для выделения памяти вернул неожиданный результат.</value>
+  </data>
+  <data name="Exception_ArrayIsTooSmall" xml:space="preserve">
+    <value>Целевой массив слишком мал, чтобы скопировать все элементы.</value>
+  </data>
+  <data name="Exception_CollectionWasModified" xml:space="preserve">
+    <value>Коллекция была изменена, перечисление не может быть продолжено.</value>
   </data>
   <data name="Exception_AlreadyHasHandle" xml:space="preserve">
     <value>Дескриптор объекта уже инициализирован.</value>
@@ -121,10 +130,28 @@
   <data name="Exception_SizeIsTooBigForStream" xml:space="preserve">
     <value>Задаваемый размер слишком большой для stream объекта, long.MaxValue - предел.</value>
   </data>
+  <data name="Exception_StreamCannotBeExpanded" xml:space="preserve">
+    <value>Поток не может быть расширен: данные не помещаются в неуправляемую память.</value>
+  </data>
+  <data name="Exception_StreamSeekBeforeBegin" xml:space="preserve">
+    <value>Попытка переместить позицию до начала потока.</value>
+  </data>
   <data name="Exception_PosixCannotCreateSharedObject" xml:space="preserve">
     <value>Не удалось создать объект общей памяти: {0}</value>
   </data>
   <data name="Exception_PosixCannotTruncateSharedObject" xml:space="preserve">
     <value>Не удалось урезать объект общей памяти: {0}</value>
+  </data>
+  <data name="Exception_PosixCannotMapSharedObject" xml:space="preserve">
+    <value>Не удалось отобразить объект общей памяти: {0}</value>
+  </data>
+  <data name="Exception_PosixSharedNameHasSlash" xml:space="preserve">
+    <value>Имя объекта общей памяти не может содержать '/', кроме первого символа.</value>
+  </data>
+  <data name="Exception_PosixSharedNameIsTooLong" xml:space="preserve">
+    <value>Имя объекта общей памяти не может быть длиннее {0} символов на этой платформе.</value>
+  </data>
+  <data name="Exception_SharedObjectIsTooSmall" xml:space="preserve">
+    <value>Существующий объект общей памяти "{0}" меньше {1} байт.</value>
   </data>
 </root>

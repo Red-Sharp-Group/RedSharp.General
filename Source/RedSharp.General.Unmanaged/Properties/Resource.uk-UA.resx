@@ -103,8 +103,17 @@
   <data name="Exception_IsAlreadyAllocated" xml:space="preserve">
     <value>Оперативна пам'ять для структури вже була виділена.</value>
   </data>
+  <data name="Exception_IsNotHandleOwner" xml:space="preserve">
+    <value>Цей об'єкт не є власником дескриптора пам'яті.</value>
+  </data>
   <data name="Exception_AllocationFailed" xml:space="preserve">
     <value>Метод для виділення пам'яті повернув неочікуваний результат.</value>
+  </data>
+  <data name="Exception_ArrayIsTooSmall" xml:space="preserve">
+    <value>Цільовий масив замалий, щоб скопіювати всі елементи.</value>
+  </data>
+  <data name="Exception_CollectionWasModified" xml:space="preserve">
+    <value>Колекцію було змінено, перерахування не може бути продовжене.</value>
   </data>
   <data name="Exception_AlreadyHasHandle" xml:space="preserve">
     <value>Дескриптор об'єкта вже ініціалізован.</value>
@@ -121,10 +130,28 @@
   <data name="Exception_SizeIsTooBigForStream" xml:space="preserve">
     <value>Розмір, що задається, завеликий для stream об'єкту, long.MaxValue - межа.</value>
   </data>
+  <data name="Exception_StreamCannotBeExpanded" xml:space="preserve">
+    <value>Потік не може бути розширений: дані не вміщуються в некеровану пам'ять.</value>
+  </data>
+  <data name="Exception_StreamSeekBeforeBegin" xml:space="preserve">
+    <value>Спроба перемістити позицію до початку потоку.</value>
+  </data>
   <data name="Exception_PosixCannotCreateSharedObject" xml:space="preserve">
     <value>Не вдалося створити об'єкт спільної пам'яті: {0}</value>
   </data>
   <data name="Exception_PosixCannotTruncateSharedObject" xml:space="preserve">
     <value>Не вдалося урізати об'єкт спільної пам'яті: {0}</value>
+  </data>
+  <data name="Exception_PosixCannotMapSharedObject" xml:space="preserve">
+    <value>Не вдалося відобразити об'єкт спільної пам'яті: {0}</value>
+  </data>
+  <data name="Exception_PosixSharedNameHasSlash" xml:space="preserve">
+    <value>Ім'я об'єкта спільної пам'яті не може містити '/', окрім першого символу.</value>
+  </data>
+  <data name="Exception_PosixSharedNameIsTooLong" xml:space="preserve">
+    <value>Ім'я об'єкта спільної пам'яті не може бути довшим за {0} символів на цій платформі.</value>
+  </data>
+  <data name="Exception_SharedObjectIsTooSmall" xml:space="preserve">
+    <value>Існуючий об'єкт спільної пам'яті "{0}" менший за {1} байт.</value>
   </data>
 </root>
