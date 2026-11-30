@@ -2,7 +2,9 @@
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetFramework)</TargetFrameworks>
     <AssemblyTitle>Red Sharp: Unmanaged memory library</AssemblyTitle>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> 
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
