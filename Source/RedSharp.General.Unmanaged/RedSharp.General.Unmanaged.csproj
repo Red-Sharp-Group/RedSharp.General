@@ -1,17 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">  
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetFramework)</TargetFrameworks>
-    <AssemblyTitle>Red Sharp: Unmanaged memory utilization library</AssemblyTitle>
+    <AssemblyTitle>Red Sharp: Unmanaged memory library</AssemblyTitle>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks> 
   </PropertyGroup>
 
   <PropertyGroup>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <Title>$(AssemblyTitle)</Title>
-    <Description>The package contains classes, helpers and interfaces to work with unmanaged memory.</Description>
+    <Description>Safe wrappers over unmanaged memory: typed structure views with offsets, buffers, lists and streams in native memory, and memory shared between processes on Windows, Linux and macOS. Works on .NET Framework 4.8 (shared memory on Windows only) and .NET 8.</Description>
     <PackageIcon>PackageIcon.png</PackageIcon>
     <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
-    <PackageTags>Memory;Native memory;Unmanaged memory;Shared memory</PackageTags>
+    <PackageTags>memory;unmanaged;unmanaged-memory;native-memory;shared-memory;interop;unsafe;struct;ipc;mmap</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,16 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">  
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetStandard);$(TargetNetFramework)</TargetFrameworks>
-    <AssemblyTitle>Red Sharp: General purpose library</AssemblyTitle>
+    <AssemblyTitle>Red Sharp: General-purpose library</AssemblyTitle>
   </PropertyGroup>
     
   <PropertyGroup>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <Title>$(AssemblyTitle)</Title>
-    <Description>The package contains general classes, helpers and interfaces.</Description>
+    <Description>Basic building blocks: the Dispose pattern with and without events, one-line argument guards and their Debug-only versions, safe event invocation. Works on .NET Framework 4.8, .NET Standard 2.0 and .NET 8.</Description>
     <PackageIcon>PackageIcon.png</PackageIcon>
     <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
-    <PackageTags>General purpose;Guards;Disposable</PackageTags>
+    <PackageTags>general-purpose;disposable;dispose;idisposable;guard;guard-clauses;argument-validation;events;utilities</PackageTags>
   </PropertyGroup>
   
   <ItemGroup>

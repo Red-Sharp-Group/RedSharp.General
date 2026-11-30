@@ -1,16 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>$(TargetNetCore);$(TargetNetStandard);$(TargetNetFramework)</TargetFrameworks>
-    <AssemblyTitle>Red Sharp: Special collections set</AssemblyTitle>
+    <AssemblyTitle>Red Sharp: Special collections</AssemblyTitle>
   </PropertyGroup>
 
   <PropertyGroup>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <Title>$(AssemblyTitle)</Title>
-    <Description>The package contains set of collections that can be used in specific situations.</Description>
+    <Description>A set of collections for specific situations: a hybrid list/dictionary, a table with named columns and rows, a weak reference collection, a bit-packed array, grid-based comparers and stream wrappers. Works on .NET Framework 4.8, .NET Standard 2.0 and .NET 8.</Description>
     <PackageIcon>PackageIcon.png</PackageIcon>
     <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
-    <PackageTags>Collections</PackageTags>
+    <PackageTags>collections;dictionary;hybrid-dictionary;table;weak-reference;weak-collection;bit-array;packed-array;comparer;stream</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
