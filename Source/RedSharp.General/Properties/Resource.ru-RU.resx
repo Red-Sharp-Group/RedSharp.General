@@ -103,6 +103,9 @@
   <data name="Exception_WrongObjectType" xml:space="preserve">
     <value>Объект имеет некорректный тип.</value>
   </data>
+  <data name="Exception_ValueIsNotEqual" xml:space="preserve">
+    <value>Входное значение: {0} - должно быть равным {1}.</value>
+  </data>
   <data name="Exception_ValueIsEqual" xml:space="preserve">
     <value>Входное значение: {0} - не может быть равным {1}.</value>
   </data>

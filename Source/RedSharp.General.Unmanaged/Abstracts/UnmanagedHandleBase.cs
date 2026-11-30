@@ -29,11 +29,15 @@ namespace RedSharp.General.Unmanaged.Abstracts
         /// <summary>
         /// Sets handle internally.
         /// Can be invoked only once.
-        /// Sets <see cref="IsHandleOwner"/> in false state.
         /// </summary>
+        /// <param name="handle">The handle, cannot be <see cref="IntPtr.Zero"/>.</param>
+        /// <param name="isOwner">
+        /// True if the object owns the handle and <see cref="FreeHandle"/> has to be called on dispose.
+        /// <br/>Becomes the value of <see cref="IsHandleOwner"/>.
+        /// </param>
         /// <exception cref="Exception">If was initialized before.</exception>
         /// <exception cref="ObjectDisposedException"/>
-        protected void SetHandle(IntPtr handle)
+        protected void SetHandle(IntPtr handle, bool isOwner)
         {
             ThrowIfDisposed();
             ThrowIfInitialized();
@@ -41,19 +45,19 @@ namespace RedSharp.General.Unmanaged.Abstracts
             UnmanagedGuard.ThrowIfNull(handle, nameof(handle));
 
             UnsafeHandle = handle;
-
-            IsHandleOwner = false;
+            IsHandleOwner = isOwner;
         }
 
         /// <summary>
         /// Has to frees created handle.
         /// Algorithm guarantees that the handle is not <see cref="IntPtr.Zero"/>
+        /// and the object is the owner of the handle (<see cref="IsHandleOwner"/> is true).
         /// </summary>
         protected abstract void FreeHandle(IntPtr handle);
 
         protected override void InternalDispose(bool manual)
         {
-            if (UnsafeHandle != IntPtr.Zero || !IsHandleOwner)
+            if (UnsafeHandle != IntPtr.Zero && IsHandleOwner)
                 FreeHandle(UnsafeHandle);
 
             UnsafeHandle = IntPtr.Zero;

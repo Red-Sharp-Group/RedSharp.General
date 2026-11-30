@@ -115,6 +115,15 @@ namespace RedSharp.General.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The input value: {0} - has to be equal to {1}..
+        /// </summary>
+        internal static string Exception_ValueIsNotEqual {
+            get {
+                return ResourceManager.GetString("Exception_ValueIsNotEqual", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The input value: {0} - cannot be equal to {1}..
         /// </summary>
         internal static string Exception_ValueIsEqual {

@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="$(SolutionDir)..\Builds\Properties\NetSdk.props" />
-
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>$(TargetNetCore)</TargetFramework>
     <Nullable>enable</Nullable>
 
     <IsPackable>false</IsPackable>

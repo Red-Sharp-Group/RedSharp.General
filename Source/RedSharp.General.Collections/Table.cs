@@ -1,829 +1,919 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Data.Common;
-using System.Linq;
-using System.Runtime.CompilerServices;
 using RedSharp.General.Collections.Interfaces;
+using RedSharp.General.Collections.Properties;
 
 namespace RedSharp.General.Collections
 {
+    /// <summary>
+    /// Two-dimensional table with named columns and rows.
+    /// </summary>
+    /// <remarks>
+    /// The data is stored as one array [column, row] with a reserve, both dimensions grow twice when full.
+    /// <br/>The enumeration goes by columns: [0, 0], [0, 1], ..., [1, 0], [1, 1], ...
+    /// <br/>A record (<see cref="ITableRecord{TName, TKey, TItem}"/>) stays valid while its column or row is in the table,
+    /// after removal or <see cref="ITableHeader{TName, TKey, TItem}.Clear"/> any access to its data throws <see cref="InvalidOperationException"/>.
+    /// <br/>Any change of columns or rows breaks active enumerations, setting of a cell value does not.
+    /// <br/>The table is not thread safe.
+    /// </remarks>
     public class Table<TColumn, TRow, TItem> : ITable<TColumn, TRow, TItem>
     {
-        private class RangedDoubleArrayEnumerator : IEnumerator<TItem>
+        /// <summary>
+        /// Enumerates all cells by columns.
+        /// </summary>
+        private class CellsEnumerator : IEnumerator<TItem>
         {
-            private TItem[,] _array;
-            private int _width;
-            private int _x;
+            private readonly Table<TColumn, TRow, TItem> _owner;
+            private readonly TItem[,] _data;
+            private readonly int _height;
+            private readonly int _count;
+            private readonly int _version;
 
-            private int _height;
-            private int _y;
-
-            public RangedDoubleArrayEnumerator(TItem[,] array, int width, int height)
-            {
-                _array = array;
-                _width = width;
-                _height = height;
-
-                Reset();
-            }
-
-            public TItem Current => _array[_x, _y];
-
-            object IEnumerator.Current => Current;
-
-            public bool MoveNext()
-            {
-                _y++;
-
-                if (_y == _height)
-                {
-                    _x++;
-                    _y = 0;
-                }
-
-                return _x < _width;
-            }
-
-            public void Reset()
-            {
-                _x = 0;
-                _y = -1;
-            }
-
-            public void Dispose() => Reset();
-        }
-
-        private class RangedArrayEnumerator<TTemp> : IEnumerator<TTemp>
-        {
-            private TTemp[] _array;
-            private int _count;
             private int _index;
 
-            public RangedArrayEnumerator(TTemp[] array, int count)
+            public CellsEnumerator(Table<TColumn, TRow, TItem> owner)
             {
-                _array = array;
-                _count = count;
+                _owner = owner;
+                _data = owner._data;
+                _height = owner._rowsMap.Count;
+                _count = owner.Count;
+                _version = owner._version;
 
-                Reset();
+                _index = -1;
             }
 
-            public TTemp Current => _array[_index];
+            public TItem Current => _data[_index / _height, _index % _height];
 
             object IEnumerator.Current => Current;
 
             public bool MoveNext()
             {
-                _index++;
+                _owner.ThrowIfVersionChanged(_version);
+
+                if (_index < _count)
+                    _index++;
 
                 return _index < _count;
             }
 
-            public void Reset() => _index = -1;
-
-            public void Dispose() => Reset();
-        }
-
-        public class ColumnsRecordCollections : ITableHeader<TColumn, TRow, TItem>
-        {
-            private Table<TColumn, TRow, TItem> _owner;
-
-            public ColumnsRecordCollections(Table<TColumn, TRow, TItem> owner)
+            public void Reset()
             {
-                _owner = owner;
+                _owner.ThrowIfVersionChanged(_version);
+
+                _index = -1;
             }
 
-            public ITableRecord<TColumn, TRow, TItem> this[TColumn name]
-            {
-                get
-                {
-                    if (!Headers.TryGetValue(name, out int index))
-                        throw new KeyNotFoundException();
+            public void Dispose()
+            { }
+        }
 
-                    return Records[index];
-                }
+        /// <summary>
+        /// Enumerates values of one column or one row.
+        /// </summary>
+        private class RecordEnumerator : IEnumerator<TItem>
+        {
+            private readonly Table<TColumn, TRow, TItem> _owner;
+            private readonly TItem[,] _data;
+            private readonly int _target;
+            private readonly bool _isColumn;
+            private readonly int _count;
+            private readonly int _version;
+
+            private int _index;
+
+            public RecordEnumerator(Table<TColumn, TRow, TItem> owner, int target, bool isColumn)
+            {
+                _owner = owner;
+                _data = owner._data;
+                _target = target;
+                _isColumn = isColumn;
+                _count = isColumn ? owner._rowsMap.Count : owner._columnsMap.Count;
+                _version = owner._version;
+
+                _index = -1;
+            }
+
+            public TItem Current => _isColumn ? _data[_target, _index] : _data[_index, _target];
+
+            object IEnumerator.Current => Current;
+
+            public bool MoveNext()
+            {
+                _owner.ThrowIfVersionChanged(_version);
+
+                if (_index < _count)
+                    _index++;
+
+                return _index < _count;
+            }
+
+            public void Reset()
+            {
+                _owner.ThrowIfVersionChanged(_version);
+
+                _index = -1;
+            }
+
+            public void Dispose()
+            { }
+        }
+
+        /// <summary>
+        /// Enumerates records of the columns or the rows.
+        /// </summary>
+        private class HeaderEnumerator<TRecord> : IEnumerator<TRecord>
+        {
+            private readonly Table<TColumn, TRow, TItem> _owner;
+            private readonly TRecord[] _records;
+            private readonly int _count;
+            private readonly int _version;
+
+            private int _index;
+
+            public HeaderEnumerator(Table<TColumn, TRow, TItem> owner, TRecord[] records, int count)
+            {
+                _owner = owner;
+                _records = records;
+                _count = count;
+                _version = owner._version;
+
+                _index = -1;
+            }
+
+            public TRecord Current => _records[_index];
+
+            object IEnumerator.Current => Current;
+
+            public bool MoveNext()
+            {
+                _owner.ThrowIfVersionChanged(_version);
+
+                if (_index < _count)
+                    _index++;
+
+                return _index < _count;
+            }
+
+            public void Reset()
+            {
+                _owner.ThrowIfVersionChanged(_version);
+
+                _index = -1;
+            }
+
+            public void Dispose()
+            { }
+        }
+
+        private class ColumnsHeader : ITableHeader<TColumn, TRow, TItem>
+        {
+            private readonly Table<TColumn, TRow, TItem> _owner;
+
+            public ColumnsHeader(Table<TColumn, TRow, TItem> owner)
+            {
+                _owner = owner;
             }
 
             public ITableRecord<TColumn, TRow, TItem> this[int index]
             {
-                get => Records[index];
+                get
+                {
+                    _owner.ThrowIfColumnIsOutOfRange(index, nameof(index));
+
+                    return _owner._columnRecords[index];
+                }
             }
 
-            public int Count => Headers.Count;
+            public int Count => _owner._columnsMap.Count;
 
-            public bool IsReadOnly => false;
-
-
-            public void Add(TColumn item) => _owner.InsertColumn(item, Headers.Count);
-
-            public void Insert(int index, TColumn item) => _owner.InsertColumn(item, index);
-
-
-            public bool Contains(TColumn item) => Headers.ContainsKey(item);
-
-            public bool TryGetRecord(TColumn item, out ITableRecord<TColumn, TRow, TItem> record)
+            public ITableRecord<TColumn, TRow, TItem> Get(TColumn name)
             {
-                if (Headers.TryGetValue(item, out int index))
+                if (!_owner._columnsMap.TryGetValue(name, out int index))
+                    throw new KeyNotFoundException();
+
+                return _owner._columnRecords[index];
+            }
+
+            public bool TryGet(TColumn name, out ITableRecord<TColumn, TRow, TItem> record)
+            {
+                if (_owner._columnsMap.TryGetValue(name, out int index))
                 {
-                    record = Records[index];
+                    record = _owner._columnRecords[index];
 
                     return true;
                 }
-                else
-                {
-                    record= null;
 
-                    return false;
-                }
+                record = null;
 
+                return false;
             }
 
-            public int IndexOf(TColumn item)
+            public void Add(TColumn name) => _owner.InsertColumn(_owner._columnsMap.Count, name);
+
+            public void Insert(int index, TColumn name) => _owner.InsertColumn(index, name);
+
+            public bool Contains(TColumn name) => _owner._columnsMap.ContainsKey(name);
+
+            public int IndexOf(TColumn name)
             {
-                if (!Headers.TryGetValue(item, out int result))
-                    result = -1;
+                if (!_owner._columnsMap.TryGetValue(name, out int index))
+                    index = -1;
 
-                return result;
+                return index;
             }
 
+            public bool Remove(TColumn name)
+            {
+                if (!_owner._columnsMap.TryGetValue(name, out int index))
+                    return false;
 
-            public bool Remove(TColumn item) => _owner.RemoveColumn(item);
+                _owner.RemoveColumnAt(index);
+
+                return true;
+            }
 
             public void RemoveAt(int index) => _owner.RemoveColumnAt(index);
 
+            public void Clear() => _owner.ClearColumns();
 
-            public void Clear()
+            public IEnumerator<ITableRecord<TColumn, TRow, TItem>> GetEnumerator()
             {
-                Headers.Clear();
-
-                Array.Clear(Records, 0, Records.Length);
-                Array.Clear(Data, 0, Data.Length);
+                return new HeaderEnumerator<ITableRecord<TColumn, TRow, TItem>>(_owner, _owner._columnRecords, _owner._columnsMap.Count);
             }
 
-
-            public IEnumerator<ITableRecord<TColumn, TRow, TItem>> GetEnumerator() => new RangedArrayEnumerator<ITableRecord<TColumn, TRow, TItem>>(Records, Count);
-
-            IEnumerator IEnumerable.GetEnumerator() => new RangedArrayEnumerator<ITableRecord<TColumn, TRow, TItem>>(Records, Count);
-
-
-            private IDictionary<TColumn, int> Headers
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._columnsMap;
-            }
-
-            private ITableRecord<TColumn, TRow, TItem>[] Records
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._columnRecords;
-            }
-
-            private TItem[,] Data
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._data;
-            }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        public class RowsRecordCollections : ITableHeader<TRow, TColumn, TItem>
+        private class RowsHeader : ITableHeader<TRow, TColumn, TItem>
         {
-            private Table<TColumn, TRow, TItem> _owner;
+            private readonly Table<TColumn, TRow, TItem> _owner;
 
-            public RowsRecordCollections(Table<TColumn, TRow, TItem> owner)
+            public RowsHeader(Table<TColumn, TRow, TItem> owner)
             {
                 _owner = owner;
-            }
-
-            public ITableRecord<TRow, TColumn, TItem> this[TRow name]
-            {
-                get
-                {
-                    if (!Headers.TryGetValue(name, out int index))
-                        throw new KeyNotFoundException();
-
-                    return Records[index];
-                }
             }
 
             public ITableRecord<TRow, TColumn, TItem> this[int index]
             {
-                get => Records[index];
+                get
+                {
+                    _owner.ThrowIfRowIsOutOfRange(index, nameof(index));
+
+                    return _owner._rowRecords[index];
+                }
             }
 
+            public int Count => _owner._rowsMap.Count;
 
-            public int Count => Headers.Count;
-
-            public bool IsReadOnly => false;
-
-
-            public void Add(TRow item) => _owner.InsertRow(item, Headers.Count);
-
-            public void Insert(int index, TRow item) => _owner.InsertRow(item, index);
-
-
-            public bool Contains(TRow item) => Headers.ContainsKey(item);
-
-            public bool TryGetRecord(TRow item, out ITableRecord<TRow, TColumn, TItem> record)
+            public ITableRecord<TRow, TColumn, TItem> Get(TRow name)
             {
-                if (Headers.TryGetValue(item, out int index))
+                if (!_owner._rowsMap.TryGetValue(name, out int index))
+                    throw new KeyNotFoundException();
+
+                return _owner._rowRecords[index];
+            }
+
+            public bool TryGet(TRow name, out ITableRecord<TRow, TColumn, TItem> record)
+            {
+                if (_owner._rowsMap.TryGetValue(name, out int index))
                 {
-                    record = Records[index];
+                    record = _owner._rowRecords[index];
 
                     return true;
                 }
-                else
-                {
-                    record = null;
 
-                    return false;
-                }
+                record = null;
 
+                return false;
             }
 
-            public int IndexOf(TRow item)
+            public void Add(TRow name) => _owner.InsertRow(_owner._rowsMap.Count, name);
+
+            public void Insert(int index, TRow name) => _owner.InsertRow(index, name);
+
+            public bool Contains(TRow name) => _owner._rowsMap.ContainsKey(name);
+
+            public int IndexOf(TRow name)
             {
-                if (!Headers.TryGetValue(item, out int result))
-                    result = -1;
+                if (!_owner._rowsMap.TryGetValue(name, out int index))
+                    index = -1;
 
-                return result;
+                return index;
             }
 
+            public bool Remove(TRow name)
+            {
+                if (!_owner._rowsMap.TryGetValue(name, out int index))
+                    return false;
 
-            public bool Remove(TRow item) => _owner.RemoveRow(item);
+                _owner.RemoveRowAt(index);
+
+                return true;
+            }
 
             public void RemoveAt(int index) => _owner.RemoveRowAt(index);
 
+            public void Clear() => _owner.ClearRows();
 
-            public void Clear()
+            public IEnumerator<ITableRecord<TRow, TColumn, TItem>> GetEnumerator()
             {
-                Headers.Clear();
-
-                Array.Clear(Records, 0, Records.Length);
-                Array.Clear(Data, 0, Data.Length);
+                return new HeaderEnumerator<ITableRecord<TRow, TColumn, TItem>>(_owner, _owner._rowRecords, _owner._rowsMap.Count);
             }
 
-
-            public IEnumerator<ITableRecord<TRow, TColumn, TItem>> GetEnumerator() => new RangedArrayEnumerator<ITableRecord<TRow, TColumn, TItem>>(Records, Count);
-
-            IEnumerator IEnumerable.GetEnumerator() => new RangedArrayEnumerator<ITableRecord<TRow, TColumn, TItem>>(Records, Count);
-
-
-            private IDictionary<TRow, int> Headers
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._rowsMap;
-            }
-
-            private ITableRecord<TRow, TColumn, TItem>[] Records
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._rowRecords;
-            }
-
-            private TItem[,] Data
-            {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._data;
-            }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        public class ColumnRecord : ITableRecord<TColumn, TRow, TItem>
+        private class ColumnRecord : ITableRecord<TColumn, TRow, TItem>
         {
-            private class ArrayEnumerator : IEnumerator<TItem>
-            {
-                private TItem[,] _array;
-                private int _count;
-                private int _target;
-                private int _index;
+            private readonly TColumn _name;
 
-                public ArrayEnumerator(TItem[,] array, int count, int target)
-                {
-                    _array = array;
-                    _count = count;
-                    _target = target;
-
-                    Reset();
-                }
-
-                public TItem Current => _array[_target, _index];
-
-                object IEnumerator.Current => Current;
-
-                public bool MoveNext()
-                {
-                    _index++;
-
-                    return _index < _count;
-                }
-
-                public void Reset() => _index = -1;
-
-                public void Dispose() => Reset();
-            }
-
+            /// <summary>
+            /// Null after the column is removed.
+            /// </summary>
             private Table<TColumn, TRow, TItem> _owner;
 
-            private TColumn _name;
-
-            public ColumnRecord(Table<TColumn, TRow, TItem> owner, TColumn name, int targetColumn)
+            public ColumnRecord(Table<TColumn, TRow, TItem> owner, TColumn name, int targetIndex)
             {
                 _owner = owner;
                 _name = name;
-                TargetIndex = targetColumn;
-            }
 
-            public TItem this[TRow key]
-            {
-                get
-                {
-                    if (!Keys.TryGetValue(key, out int index))
-                        throw new ArgumentOutOfRangeException("The input key is not found");
-
-                    return Data[index, TargetIndex];
-                }
-                set
-                {
-                    if (!Keys.TryGetValue(key, out int index))
-                        throw new ArgumentOutOfRangeException("The input key is not found");
-
-                    Data[index, TargetIndex] = value;
-                }
+                TargetIndex = targetIndex;
             }
 
             public TItem this[int index]
             {
-                get => Data[TargetIndex, index];
-                set => Data[TargetIndex, index] = value;
+                get
+                {
+                    var owner = Owner;
+
+                    owner.ThrowIfRowIsOutOfRange(index, nameof(index));
+
+                    return owner._data[TargetIndex, index];
+                }
+                set
+                {
+                    var owner = Owner;
+
+                    owner.ThrowIfRowIsOutOfRange(index, nameof(index));
+
+                    owner._data[TargetIndex, index] = value;
+                }
             }
 
             TItem IReadOnlyList<TItem>.this[int index] => this[index];
 
             public TColumn Name => _name;
 
-            public int TargetIndex { get; internal set; }
+            public int TargetIndex { get; set; }
 
+            public bool IsRemoved => _owner == null;
 
-            public bool Contains(TRow key)
+            public int Count => Owner._rowsMap.Count;
+
+            public TItem Get(TRow key)
             {
-                return Keys.ContainsKey(key);
+                var owner = Owner;
+
+                if (!owner._rowsMap.TryGetValue(key, out int index))
+                    throw new KeyNotFoundException();
+
+                return owner._data[TargetIndex, index];
             }
 
-            public bool TryGetValue(TRow key, out TItem value)
+            public void Set(TRow key, TItem value)
             {
+                var owner = Owner;
+
+                if (!owner._rowsMap.TryGetValue(key, out int index))
+                    throw new KeyNotFoundException();
+
+                owner._data[TargetIndex, index] = value;
+            }
+
+            public bool TryGet(TRow key, out TItem value)
+            {
+                var owner = Owner;
+
+                if (owner._rowsMap.TryGetValue(key, out int index))
+                {
+                    value = owner._data[TargetIndex, index];
+
+                    return true;
+                }
+
                 value = default;
 
-                if (!Keys.TryGetValue(key, out int index))
-                    return false;
-
-                value = Data[TargetIndex, index];
-
-                return true;
+                return false;
             }
 
+            public bool Contains(TRow key) => Owner._rowsMap.ContainsKey(key);
 
-            public int IndexOf(TRow key)
+            public int IndexOfKey(TRow key)
             {
-                if (!Keys.TryGetValue(key, out int index))
+                if (!Owner._rowsMap.TryGetValue(key, out int index))
                     index = -1;
 
                 return index;
             }
-            public int Count => _owner._rowsMap.Count;
 
-            public IEnumerator<TItem> GetEnumerator() => new ArrayEnumerator(Data, Count, TargetIndex);
+            public IEnumerator<TItem> GetEnumerator() => new RecordEnumerator(Owner, TargetIndex, true);
 
-            IEnumerator IEnumerable.GetEnumerator() => new ArrayEnumerator(Data, Count, TargetIndex);
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-            private IDictionary<TRow, int> Keys
+            /// <summary>
+            /// Unbinds the record from the table, called when the column is removed.
+            /// </summary>
+            public void Detach()
             {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._rowsMap;
+                _owner = null;
+
+                TargetIndex = -1;
             }
 
-            private TItem[,] Data
+            private Table<TColumn, TRow, TItem> Owner
             {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._data;
+                get
+                {
+                    var owner = _owner;
+
+                    if (owner == null)
+                        throw new InvalidOperationException(Resource.Exception_TableRecordIsRemoved);
+
+                    return owner;
+                }
             }
         }
 
-        public class RowRecord : ITableRecord<TRow, TColumn, TItem>
+        private class RowRecord : ITableRecord<TRow, TColumn, TItem>
         {
-            private class ArrayEnumerator : IEnumerator<TItem>
-            {
-                private TItem[,] _array;
-                private int _count;
-                private int _target;
-                private int _index;
+            private readonly TRow _name;
 
-                public ArrayEnumerator(TItem[,] array, int count, int target)
-                {
-                    _array = array;
-                    _count = count;
-                    _target = target;
-
-                    Reset();
-                }
-
-                public TItem Current => _array[_index, _target];
-
-                object IEnumerator.Current => Current;
-
-                public bool MoveNext()
-                {
-                    _index++;
-
-                    return _index < _count;
-                }
-
-                public void Reset() => _index = -1;
-
-                public void Dispose() => Reset();
-            }
-
+            /// <summary>
+            /// Null after the row is removed.
+            /// </summary>
             private Table<TColumn, TRow, TItem> _owner;
 
-            private TRow _name;
-
-            public RowRecord(Table<TColumn, TRow, TItem> owner, TRow name, int targetRow)
+            public RowRecord(Table<TColumn, TRow, TItem> owner, TRow name, int targetIndex)
             {
                 _owner = owner;
                 _name = name;
-                TargetIndex = targetRow;
+
+                TargetIndex = targetIndex;
             }
 
-            public TItem this[TColumn key] 
-            { 
+            public TItem this[int index]
+            {
                 get
                 {
-                    if (!Keys.TryGetValue(key, out int index))
-                        throw new ArgumentOutOfRangeException("The input key is not found");
+                    var owner = Owner;
 
-                    return Data[index, TargetIndex];
+                    owner.ThrowIfColumnIsOutOfRange(index, nameof(index));
+
+                    return owner._data[index, TargetIndex];
                 }
                 set
                 {
-                    if (!Keys.TryGetValue(key, out int index))
-                        throw new ArgumentOutOfRangeException("The input key is not found");
+                    var owner = Owner;
 
-                    Data[index, TargetIndex] = value;
+                    owner.ThrowIfColumnIsOutOfRange(index, nameof(index));
+
+                    owner._data[index, TargetIndex] = value;
                 }
-            }
-
-            public TItem this[int index] 
-            { 
-                get => Data[index, TargetIndex];
-                set => Data[index, TargetIndex] = value;
             }
 
             TItem IReadOnlyList<TItem>.this[int index] => this[index];
 
             public TRow Name => _name;
 
-            public int Count => _owner._columnsMap.Count;
+            public int TargetIndex { get; set; }
 
-            public int TargetIndex { get; internal set; }
+            public bool IsRemoved => _owner == null;
 
+            public int Count => Owner._columnsMap.Count;
 
-            public bool Contains(TColumn key)
+            public TItem Get(TColumn key)
             {
-                return Keys.ContainsKey(key);
+                var owner = Owner;
+
+                if (!owner._columnsMap.TryGetValue(key, out int index))
+                    throw new KeyNotFoundException();
+
+                return owner._data[index, TargetIndex];
             }
 
-            public bool TryGetValue(TColumn key, out TItem value)
+            public void Set(TColumn key, TItem value)
             {
+                var owner = Owner;
+
+                if (!owner._columnsMap.TryGetValue(key, out int index))
+                    throw new KeyNotFoundException();
+
+                owner._data[index, TargetIndex] = value;
+            }
+
+            public bool TryGet(TColumn key, out TItem value)
+            {
+                var owner = Owner;
+
+                if (owner._columnsMap.TryGetValue(key, out int index))
+                {
+                    value = owner._data[index, TargetIndex];
+
+                    return true;
+                }
+
                 value = default;
 
-                if (!Keys.TryGetValue(key, out int index))
-                    return false;
-
-                value = Data[index, TargetIndex];
-
-                return true;
+                return false;
             }
 
+            public bool Contains(TColumn key) => Owner._columnsMap.ContainsKey(key);
 
-            public int IndexOf(TColumn key)
+            public int IndexOfKey(TColumn key)
             {
-                if (!Keys.TryGetValue(key, out int index))
+                if (!Owner._columnsMap.TryGetValue(key, out int index))
                     index = -1;
 
                 return index;
             }
 
+            public IEnumerator<TItem> GetEnumerator() => new RecordEnumerator(Owner, TargetIndex, false);
 
-            public IEnumerator<TItem> GetEnumerator() => new ArrayEnumerator(Data, Count, TargetIndex);
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-            IEnumerator IEnumerable.GetEnumerator() => new ArrayEnumerator(Data, Count, TargetIndex);
-
-            private IDictionary<TColumn, int> Keys
+            /// <summary>
+            /// Unbinds the record from the table, called when the row is removed.
+            /// </summary>
+            public void Detach()
             {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._columnsMap;
+                _owner = null;
+
+                TargetIndex = -1;
             }
 
-            private TItem[,] Data
+            private Table<TColumn, TRow, TItem> Owner
             {
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _owner._data;
+                get
+                {
+                    var owner = _owner;
+
+                    if (owner == null)
+                        throw new InvalidOperationException(Resource.Exception_TableRecordIsRemoved);
+
+                    return owner;
+                }
             }
         }
 
         private static readonly TItem[,] _emptyData = new TItem[0, 0];
 
-        private int _columnsCapasity;
-        private int _rowsCapasity;
+        private readonly HybridDictionary<TColumn, int> _columnsMap;
+        private readonly HybridDictionary<TRow, int> _rowsMap;
 
-        private HybridDictionary<TColumn, int> _columnsMap;
-        private HybridDictionary<TRow, int> _rowsMap;
+        private int _columnsCapacity;
+        private int _rowsCapacity;
 
         private ColumnRecord[] _columnRecords;
         private RowRecord[] _rowRecords;
 
+        /// <summary>
+        /// [column, row], cells outside of the current counts are always default.
+        /// </summary>
         private TItem[,] _data;
 
+        /// <summary>
+        /// Changes on any change of columns or rows, not on setting of a cell value.
+        /// </summary>
+        private int _version;
+
+        /// <param name="columnComparer">The comparer of column names, if null the default one is used.</param>
+        /// <param name="rowComparer">The comparer of row names, if null the default one is used.</param>
         public Table(IEqualityComparer<TColumn> columnComparer = null, IEqualityComparer<TRow> rowComparer = null)
         {
             _columnsMap = new HybridDictionary<TColumn, int>(columnComparer);
             _rowsMap = new HybridDictionary<TRow, int>(rowComparer);
 
-            _columnsCapasity = 0;
-            _rowsCapasity = 0;
+            _columnsCapacity = 0;
+            _rowsCapacity = 0;
 
             _columnRecords = Array.Empty<ColumnRecord>();
             _rowRecords = Array.Empty<RowRecord>();
 
             _data = _emptyData;
 
-            Columns = new ColumnsRecordCollections(this);
-            Rows = new RowsRecordCollections(this);
+            Columns = new ColumnsHeader(this);
+            Rows = new RowsHeader(this);
         }
 
-        public TItem this[int x, int y]
-        {
-            get => _data[x, y];
-            set => _data[x, y] = value;
-        }
-
-        public TItem this[TColumn column, TRow row]
+        /// <inheritdoc/>
+        /// <exception cref="ArgumentOutOfRangeException">If the column or the row index is out of the table.</exception>
+        public TItem this[int column, int row]
         {
             get
             {
-                if (!_columnsMap.TryGetValue(column, out int columnIndex))
-                    throw new ArgumentOutOfRangeException("The input column is not found");
+                ThrowIfColumnIsOutOfRange(column, nameof(column));
+                ThrowIfRowIsOutOfRange(row, nameof(row));
 
-                if (!_rowsMap.TryGetValue(row, out int rowIndex))
-                    throw new ArgumentOutOfRangeException("The input row is not found");
-
-                return _data[columnIndex, rowIndex];
+                return _data[column, row];
             }
             set
             {
-                if (!_columnsMap.TryGetValue(column, out int columnIndex))
-                    throw new ArgumentOutOfRangeException("The input column is not found");
+                ThrowIfColumnIsOutOfRange(column, nameof(column));
+                ThrowIfRowIsOutOfRange(row, nameof(row));
 
-                if (!_rowsMap.TryGetValue(row, out int y))
-                    throw new ArgumentOutOfRangeException("The input row is not found");
-
-                _data[columnIndex, y] = value;
+                _data[column, row] = value;
             }
         }
 
-
+        /// <inheritdoc/>
         public ITableHeader<TColumn, TRow, TItem> Columns { get; }
 
+        /// <inheritdoc/>
         public ITableHeader<TRow, TColumn, TItem> Rows { get; }
 
-
+        /// <summary>
+        /// The number of cells: columns * rows.
+        /// </summary>
         public int Count => _columnsMap.Count * _rowsMap.Count;
 
-
-        public IEnumerator<TItem> GetEnumerator()
+        /// <inheritdoc/>
+        public TItem Get(TColumn column, TRow row)
         {
-            return new RangedDoubleArrayEnumerator(_data, _columnsMap.Count, _rowsMap.Count);
+            if (!_columnsMap.TryGetValue(column, out int columnIndex))
+                throw new KeyNotFoundException();
+
+            if (!_rowsMap.TryGetValue(row, out int rowIndex))
+                throw new KeyNotFoundException();
+
+            return _data[columnIndex, rowIndex];
         }
 
-        IEnumerator IEnumerable.GetEnumerator()
+        /// <inheritdoc/>
+        public void Set(TColumn column, TRow row, TItem value)
         {
-            return new RangedDoubleArrayEnumerator(_data, _columnsMap.Count, _rowsMap.Count);
+            if (!_columnsMap.TryGetValue(column, out int columnIndex))
+                throw new KeyNotFoundException();
+
+            if (!_rowsMap.TryGetValue(row, out int rowIndex))
+                throw new KeyNotFoundException();
+
+            _data[columnIndex, rowIndex] = value;
         }
 
-
-        private void InsertColumn(TColumn column, int targetColumnIndex)
+        /// <inheritdoc/>
+        public bool TryGet(TColumn column, TRow row, out TItem value)
         {
-            if (_columnsMap.ContainsKey(column))
-                throw new ArgumentException("The input value already exists");
+            if (_columnsMap.TryGetValue(column, out int columnIndex) && _rowsMap.TryGetValue(row, out int rowIndex))
+            {
+                value = _data[columnIndex, rowIndex];
 
-            if (targetColumnIndex < 0 || targetColumnIndex > _columnsMap.Count)
-                throw new ArgumentOutOfRangeException("The input index is out of range");
+                return true;
+            }
 
-            if (_columnsMap.Count + 1 > _columnsCapasity)
+            value = default;
+
+            return false;
+        }
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Goes by columns, see the class remarks.
+        /// </remarks>
+        public IEnumerator<TItem> GetEnumerator() => new CellsEnumerator(this);
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        private void ThrowIfVersionChanged(int version)
+        {
+            if (version != _version)
+                throw new InvalidOperationException(Resource.Exception_CollectionWasModified);
+        }
+
+        private void ThrowIfColumnIsOutOfRange(int index, string name)
+        {
+            //negative values become huge after the cast, so one comparison is enough
+            if ((uint)index >= (uint)_columnsMap.Count)
+                throw new ArgumentOutOfRangeException(name);
+        }
+
+        private void ThrowIfRowIsOutOfRange(int index, string name)
+        {
+            if ((uint)index >= (uint)_rowsMap.Count)
+                throw new ArgumentOutOfRangeException(name);
+        }
+
+        private void InsertColumn(int index, TColumn name)
+        {
+            var count = _columnsMap.Count;
+
+            if ((uint)index > (uint)count)
+                throw new ArgumentOutOfRangeException(nameof(index));
+
+            if (_columnsMap.ContainsKey(name))
+                throw new ArgumentException(Resource.Exception_KeyAlreadyExists, nameof(name));
+
+            if (count == _columnsCapacity)
                 ExtendColumns();
 
-            if (targetColumnIndex != _columnsMap.Count)
+            for (int columnIndex = count; columnIndex > index; columnIndex--)
+                for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
+                    _data[columnIndex, rowIndex] = _data[columnIndex - 1, rowIndex];
+
+            ClearColumn(index);
+
+            //records know their names, so the map is updated without a copy of it
+            for (int i = count; i > index; i--)
             {
-                for (int columnIndex = _columnsMap.Count; columnIndex > targetColumnIndex; columnIndex--)
-                    for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
-                        _data[columnIndex, rowIndex] = _data[columnIndex - 1, rowIndex];
+                var record = _columnRecords[i - 1];
 
-                FillColumn(targetColumnIndex, default);
+                record.TargetIndex = i;
 
-                foreach (var item in _columnsMap.ToArray())
-                    if (item.Value >= targetColumnIndex)
-                        _columnsMap[item.Key]++;
-
-                for (int i = 0; i < _columnsMap.Count; i++)
-                    if (_columnRecords[i].TargetIndex >= targetColumnIndex)
-                        _columnRecords[i].TargetIndex++;
-
-                for (int i = _columnsMap.Count; i > targetColumnIndex; i--)
-                    _columnRecords[i] = _columnRecords[i - 1];
+                _columnRecords[i] = record;
+                _columnsMap[record.Name] = i;
             }
 
-            _columnsMap.Add(column, targetColumnIndex);
+            _columnsMap.Add(name, index);
+            _columnRecords[index] = new ColumnRecord(this, name, index);
 
-            _columnRecords[targetColumnIndex] = new ColumnRecord(this, column, targetColumnIndex);
+            _version++;
         }
 
-        private void InsertRow(TRow row, int targetRowIndex)
+        private void InsertRow(int index, TRow name)
         {
-            if (_rowsMap.ContainsKey(row))
-                throw new ArgumentException("The input value already exists");
+            var count = _rowsMap.Count;
 
-            if (targetRowIndex < 0 || targetRowIndex > _rowsMap.Count)
-                throw new ArgumentOutOfRangeException("The input index is out of range");
+            if ((uint)index > (uint)count)
+                throw new ArgumentOutOfRangeException(nameof(index));
 
-            if (_rowsMap.Count + 1 > _rowsCapasity)
+            if (_rowsMap.ContainsKey(name))
+                throw new ArgumentException(Resource.Exception_KeyAlreadyExists, nameof(name));
+
+            if (count == _rowsCapacity)
                 ExtendRows();
 
-            if (targetRowIndex != _rowsMap.Count)
+            for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
+                for (int rowIndex = count; rowIndex > index; rowIndex--)
+                    _data[columnIndex, rowIndex] = _data[columnIndex, rowIndex - 1];
+
+            ClearRow(index);
+
+            for (int i = count; i > index; i--)
             {
-                for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
-                    for (int rowIndex = _rowsMap.Count; rowIndex > targetRowIndex; rowIndex--)
-                        _data[columnIndex, rowIndex] = _data[columnIndex, rowIndex - 1];
+                var record = _rowRecords[i - 1];
 
-                FillRow(targetRowIndex, default);
+                record.TargetIndex = i;
 
-                foreach (var item in _rowsMap.ToArray())
-                    if (item.Value >= targetRowIndex)
-                        _rowsMap[item.Key] = item.Value + 1;
-
-                for (int i = 0; i < _rowsMap.Count; i++)
-                    if (_rowRecords[i].TargetIndex >= targetRowIndex)
-                        _rowRecords[i].TargetIndex++;
-
-                for (int i = _rowsMap.Count; i > targetRowIndex; i--)
-                    _rowRecords[i] = _rowRecords[i - 1];
+                _rowRecords[i] = record;
+                _rowsMap[record.Name] = i;
             }
 
-            _rowsMap.Add(row, targetRowIndex);
+            _rowsMap.Add(name, index);
+            _rowRecords[index] = new RowRecord(this, name, index);
 
-            _rowRecords[targetRowIndex] = new RowRecord(this, row, targetRowIndex);
+            _version++;
         }
 
-        private void FillRow(int targetRowIndex, TItem item)
+        private void RemoveColumnAt(int index)
         {
-            if (targetRowIndex < 0 || targetRowIndex >= _rowsMap.Count)
-                throw new ArgumentOutOfRangeException("The input index is out of range");
+            ThrowIfColumnIsOutOfRange(index, nameof(index));
+
+            var count = _columnsMap.Count;
+            var removed = _columnRecords[index];
+
+            for (int columnIndex = index; columnIndex < count - 1; columnIndex++)
+                for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
+                    _data[columnIndex, rowIndex] = _data[columnIndex + 1, rowIndex];
+
+            ClearColumn(count - 1);
+
+            _columnsMap.Remove(removed.Name);
+
+            for (int i = index; i < count - 1; i++)
+            {
+                var record = _columnRecords[i + 1];
+
+                record.TargetIndex = i;
+
+                _columnRecords[i] = record;
+                _columnsMap[record.Name] = i;
+            }
+
+            _columnRecords[count - 1] = null;
+
+            removed.Detach();
+
+            _version++;
+        }
+
+        private void RemoveRowAt(int index)
+        {
+            ThrowIfRowIsOutOfRange(index, nameof(index));
+
+            var count = _rowsMap.Count;
+            var removed = _rowRecords[index];
 
             for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
-                _data[columnIndex, targetRowIndex] = default;
+                for (int rowIndex = index; rowIndex < count - 1; rowIndex++)
+                    _data[columnIndex, rowIndex] = _data[columnIndex, rowIndex + 1];
+
+            ClearRow(count - 1);
+
+            _rowsMap.Remove(removed.Name);
+
+            for (int i = index; i < count - 1; i++)
+            {
+                var record = _rowRecords[i + 1];
+
+                record.TargetIndex = i;
+
+                _rowRecords[i] = record;
+                _rowsMap[record.Name] = i;
+            }
+
+            _rowRecords[count - 1] = null;
+
+            removed.Detach();
+
+            _version++;
         }
 
-        private void FillColumn(int targetColumnIndex, TItem item)
+        private void ClearColumns()
         {
-            if (targetColumnIndex < 0 || targetColumnIndex >= _columnsMap.Count)
-                throw new ArgumentOutOfRangeException("The input index is out of range");
+            var count = _columnsMap.Count;
 
+            for (int i = 0; i < count; i++)
+                _columnRecords[i].Detach();
+
+            Array.Clear(_columnRecords, 0, count);
+            Array.Clear(_data, 0, _data.Length);
+
+            _columnsMap.Clear();
+
+            _version++;
+        }
+
+        private void ClearRows()
+        {
+            var count = _rowsMap.Count;
+
+            for (int i = 0; i < count; i++)
+                _rowRecords[i].Detach();
+
+            Array.Clear(_rowRecords, 0, count);
+            Array.Clear(_data, 0, _data.Length);
+
+            _rowsMap.Clear();
+
+            _version++;
+        }
+
+        /// <summary>
+        /// Sets default values to the column in the range of the current rows.
+        /// </summary>
+        private void ClearColumn(int columnIndex)
+        {
             for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
-                _data[targetColumnIndex, rowIndex] = default;
+                _data[columnIndex, rowIndex] = default;
         }
 
-        private bool RemoveColumn(TColumn column)
+        /// <summary>
+        /// Sets default values to the row in the range of the current columns.
+        /// </summary>
+        private void ClearRow(int rowIndex)
         {
-            if (!_columnsMap.TryGetValue(column, out var index))
-                return false;
-
-            RemoveColumnAt(index);
-
-            return true;
-        }
-
-        private bool RemoveRow(TRow row)
-        {
-            if (!_rowsMap.TryGetValue(row, out var index))
-                return false;
-
-            RemoveRowAt(index);
-
-            return true;
-        }
-
-        private void RemoveColumnAt(int targetColumnIndex)
-        {
-            var column = _columnRecords[targetColumnIndex].Name;
-
-            _columnRecords[targetColumnIndex] = null;
-
-            if (targetColumnIndex + 1 != _columnsMap.Count)
-            {
-                for (int columnIndex = targetColumnIndex; columnIndex < _columnsMap.Count - 1; columnIndex++)
-                    for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
-                        _data[columnIndex, rowIndex] = _data[columnIndex + 1, rowIndex];
-
-                foreach (var item in _columnsMap.ToArray())
-                    if (item.Value > targetColumnIndex)
-                        _columnsMap[item.Key]--;
-
-                for (int i = targetColumnIndex; i < _columnsMap.Count - 1; i++)
-                    _columnRecords[i] = _columnRecords[i + 1];
-
-                for (int i = 0; i < _columnsMap.Count - 1; i++)
-                    if (_columnRecords[i].TargetIndex > targetColumnIndex)
-                        _columnRecords[i].TargetIndex--;
-            }
-
-            FillColumn(_columnsMap.Count - 1, default);
-
-            _columnRecords[_columnsMap.Count - 1] = null;
-
-            _columnsMap.Remove(column);
-
-        }
-
-        private void RemoveRowAt(int targetRowIndex)
-        {
-            var row = _rowRecords[targetRowIndex].Name;
-
-            _rowRecords[targetRowIndex] = null;
-
-            if (targetRowIndex + 1 != _rowsMap.Count)
-            {
-                for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
-                    for (int rowIndex = targetRowIndex; rowIndex < _rowsMap.Count - 1; rowIndex++)
-                        _data[columnIndex, rowIndex] = _data[columnIndex, rowIndex + 1];
-
-                foreach (var item in _rowsMap.ToArray())
-                    if (item.Value > targetRowIndex)
-                        _rowsMap[item.Key]--;
-
-                for (int i = targetRowIndex; i < _rowsMap.Count - 1; i++)
-                    _rowRecords[i] = _rowRecords[i + 1];
-
-                for (int i = 0; i < _rowsMap.Count - 1; i++)
-                    if (_rowRecords[i].TargetIndex > targetRowIndex)
-                        _rowRecords[i].TargetIndex--;
-            }
-
-            FillRow(_rowsMap.Count - 1, default);
-
-            _rowRecords[_rowsMap.Count - 1] = null;
-
-            _rowsMap.Remove(row);
+            for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
+                _data[columnIndex, rowIndex] = default;
         }
 
         private void ExtendColumns()
         {
             var previousData = _data;
-            var previousRecords = _columnRecords;
 
-            if (_columnsCapasity == 0)
-                _columnsCapasity = 1;
-            else
-                _columnsCapasity *= 2;
+            _columnsCapacity = _columnsCapacity == 0 ? 1 : checked(_columnsCapacity * 2);
 
-            _data = new TItem[_columnsCapasity, _rowsCapasity];
+            _data = new TItem[_columnsCapacity, _rowsCapacity];
 
             for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
                 for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
                     _data[columnIndex, rowIndex] = previousData[columnIndex, rowIndex];
 
-            _columnRecords = new ColumnRecord[_columnsCapasity];
-
-            for (int i = 0; i < previousRecords.Length; i++)
-                _columnRecords[i] = previousRecords[i];
+            Array.Resize(ref _columnRecords, _columnsCapacity);
         }
 
         private void ExtendRows()
         {
             var previousData = _data;
-            var previousRecords = _rowRecords;
 
-            if (_rowsCapasity == 0)
-                _rowsCapasity = 1;
-            else
-                _rowsCapasity *= 2;
+            _rowsCapacity = _rowsCapacity == 0 ? 1 : checked(_rowsCapacity * 2);
 
-            _data = new TItem[_columnsCapasity, _rowsCapasity];
+            _data = new TItem[_columnsCapacity, _rowsCapacity];
 
             for (int columnIndex = 0; columnIndex < _columnsMap.Count; columnIndex++)
                 for (int rowIndex = 0; rowIndex < _rowsMap.Count; rowIndex++)
                     _data[columnIndex, rowIndex] = previousData[columnIndex, rowIndex];
 
-            _rowRecords = new RowRecord[_rowsCapasity];
-
-            for (int i = 0; i < previousRecords.Length; i++)
-                _rowRecords[i] = previousRecords[i];
+            Array.Resize(ref _rowRecords, _rowsCapacity);
         }
     }
 }

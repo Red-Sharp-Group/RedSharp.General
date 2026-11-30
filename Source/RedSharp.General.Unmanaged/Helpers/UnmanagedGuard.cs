@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using RedSharp.General.Unmanaged.Properties;
 
 namespace RedSharp.General.Unmanaged.Helpers
 {
@@ -44,9 +45,9 @@ namespace RedSharp.General.Unmanaged.Helpers
         }
 
         /// <summary>
-        /// Throws an <see cref="ArgumentNullException"/> if the input pointer is null.
+        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the size does not fit the address space of the x86 process.
         /// </summary>
-        /// <exception cref="ArgumentNullException"/>
+        /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #if NETCOREAPP
         [StackTraceHidden]
@@ -56,7 +57,7 @@ namespace RedSharp.General.Unmanaged.Helpers
 #endif
         {
             if (!Environment.Is64BitProcess && value > uint.MaxValue)
-                throw new ArgumentNullException(name);
+                throw new ArgumentOutOfRangeException(name, Resource.Exception_SizeIsTooBig);
         }
 
         /// <summary>
@@ -75,8 +76,13 @@ namespace RedSharp.General.Unmanaged.Helpers
         public static void ThrowIfPointerIsOutOfRange(void* targetPointer, ulong targetSize, void* verifiablePointer, ulong verifiableSize, string name)
 #endif
         {
-            if ((ulong)verifiablePointer < (ulong)targetPointer ||
-                (ulong)verifiablePointer + verifiableSize > (ulong)targetPointer + targetSize)
+            //compares offsets instead of addresses, so nothing can overflow
+            var start = (ulong)targetPointer;
+            var verifiable = (ulong)verifiablePointer;
+
+            if (verifiable < start ||
+                verifiable - start > targetSize ||
+                verifiableSize > targetSize - (verifiable - start))
             {
                 throw new ArgumentOutOfRangeException(name);
             }
@@ -98,11 +104,8 @@ namespace RedSharp.General.Unmanaged.Helpers
         public static void ThrowIfPointerIsOutOfRange(IntPtr targetPointer, ulong targetSize, IntPtr verifiablePointer, ulong verifiableSize, string name)
 #endif
         {
-            if ((ulong)verifiablePointer < (ulong)targetPointer ||
-                (ulong)verifiablePointer + verifiableSize > (ulong)targetPointer + targetSize)
-            {
-                throw new ArgumentOutOfRangeException(name);
-            }
+            //via void*, because IntPtr to ulong conversion is sign-extended on x86
+            ThrowIfPointerIsOutOfRange(targetPointer.ToPointer(), targetSize, verifiablePointer.ToPointer(), verifiableSize, name);
         }
     }
 }

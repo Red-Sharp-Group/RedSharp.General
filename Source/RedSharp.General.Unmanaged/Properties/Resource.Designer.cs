@@ -70,6 +70,24 @@ namespace RedSharp.General.Unmanaged.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The destination array is too small to copy all items..
+        /// </summary>
+        internal static string Exception_ArrayIsTooSmall {
+            get {
+                return ResourceManager.GetString("Exception_ArrayIsTooSmall", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The collection was modified, the enumeration cannot be continued..
+        /// </summary>
+        internal static string Exception_CollectionWasModified {
+            get {
+                return ResourceManager.GetString("Exception_CollectionWasModified", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The handle for the object is already initialized..
         /// </summary>
         internal static string Exception_AlreadyHasHandle {
@@ -88,6 +106,15 @@ namespace RedSharp.General.Unmanaged.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to This object is not the owner of the memory handle..
+        /// </summary>
+        internal static string Exception_IsNotHandleOwner {
+            get {
+                return ResourceManager.GetString("Exception_IsNotHandleOwner", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Failed to create shared memory object: {0}.
         /// </summary>
         internal static string Exception_PosixCannotCreateSharedObject {
@@ -97,11 +124,47 @@ namespace RedSharp.General.Unmanaged.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Failed to map shared memory object: {0}.
+        /// </summary>
+        internal static string Exception_PosixCannotMapSharedObject {
+            get {
+                return ResourceManager.GetString("Exception_PosixCannotMapSharedObject", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Failed to truncate shared memory object: {0}.
         /// </summary>
         internal static string Exception_PosixCannotTruncateSharedObject {
             get {
                 return ResourceManager.GetString("Exception_PosixCannotTruncateSharedObject", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The shared memory object name cannot contain &apos;/&apos; except the first character..
+        /// </summary>
+        internal static string Exception_PosixSharedNameHasSlash {
+            get {
+                return ResourceManager.GetString("Exception_PosixSharedNameHasSlash", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The shared memory object name cannot be longer than {0} characters on this platform..
+        /// </summary>
+        internal static string Exception_PosixSharedNameIsTooLong {
+            get {
+                return ResourceManager.GetString("Exception_PosixSharedNameIsTooLong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The existing shared memory object &quot;{0}&quot; is smaller than {1} bytes..
+        /// </summary>
+        internal static string Exception_SharedObjectIsTooSmall {
+            get {
+                return ResourceManager.GetString("Exception_SharedObjectIsTooSmall", resourceCulture);
             }
         }
         
@@ -132,6 +195,24 @@ namespace RedSharp.General.Unmanaged.Properties {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to The stream cannot be expanded: the data does not fit the unmanaged memory..
+        /// </summary>
+        internal static string Exception_StreamCannotBeExpanded {
+            get {
+                return ResourceManager.GetString("Exception_StreamCannotBeExpanded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to An attempt was made to move the position before the beginning of the stream..
+        /// </summary>
+        internal static string Exception_StreamSeekBeforeBegin {
+            get {
+                return ResourceManager.GetString("Exception_StreamSeekBeforeBegin", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to This object is disposed..
         /// </summary>

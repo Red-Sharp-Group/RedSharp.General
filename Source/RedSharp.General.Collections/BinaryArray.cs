@@ -7,7 +7,18 @@ using RedSharp.General.Helpers;
 
 namespace RedSharp.General.Collections
 {
-    public class BinaryArray : IEnumerable<byte>
+    /// <summary>
+    /// Fixed size array of small values packed into bytes: 1, 2, 4 or 8 bits per value.
+    /// </summary>
+    /// <remarks>
+    /// Values are packed from the lowest bits: the value 0 is in the lowest bits of the byte 0.
+    /// For example, with <see cref="BitCount"/> 2 the byte <c>0b_11_10_01_00</c> contains values <c>[0, 1, 2, 3]</c>.
+    /// <br/>If <c>Length * BitCount</c> is not a multiple of 8, the highest bits of the last byte are not used,
+    /// they are never read and can contain anything after changes via <see cref="ToSpan"/>.
+    /// <br/>The array is NOT thread safe even for different indices: setting a value rewrites the whole byte,
+    /// so concurrent writes to values packed into the same byte can lose each other.
+    /// </remarks>
+    public class BinaryArray : IReadOnlyList<byte>
     {
         /// <summary>
         /// Light wrapper for the indexed like
@@ -15,11 +26,13 @@ namespace RedSharp.General.Collections
         private class BinaryArrayEnumerator : IEnumerator<byte>
         {
             private BinaryArray _source;
-            private int _currentIndex = -1;
+            private int _currentIndex;
+            private int _version;
 
             public BinaryArrayEnumerator(BinaryArray source)
             {
                 _source = source;
+                _version = source._version;
 
                 Reset();
             }
@@ -28,8 +41,12 @@ namespace RedSharp.General.Collections
 
             object IEnumerator.Current => Current;
 
+            /// <exception cref="InvalidOperationException">If the array was modified during enumeration.</exception>
             public bool MoveNext()
             {
+                if (_version != _source._version)
+                    throw new InvalidOperationException(Resource.Exception_CollectionWasModified);
+
                 _currentIndex++;
 
                 return _currentIndex < _source.Length;
@@ -40,32 +57,32 @@ namespace RedSharp.General.Collections
             public void Dispose() => Reset();
         }
 
-        private static byte[] _maxValues;
-
-        private byte[] _source;
-
-        static BinaryArray()
-        {
-            _maxValues = new byte[]
-            {
-                0,
-                1,
-                3,
-                7,
-                15,
-                31,
-                63,
-                127,
-                255
-            };
-        }
+        private readonly byte[] _source;
 
         /// <summary>
-        /// Creates a new exemplar of the collection
+        /// The maximal value for the <see cref="BitCount"/>, also the mask of one value.
+        /// </summary>
+        private readonly int _maxValue;
+
+        /// <summary>
+        /// The number of values in one byte, 8 / <see cref="BitCount"/>.
+        /// </summary>
+        private readonly int _valuesPerByte;
+
+        /// <summary>
+        /// Is incremented on each change via the indexer, so the enumerator can detect it.
         /// </summary>
         /// <remarks>
-        /// Bit count can have next values: 1, 2, 4, 8
+        /// Changes via <see cref="ToSpan"/> are not tracked.
         /// </remarks>
+        private int _version;
+
+        /// <summary>
+        /// Creates a new exemplar of the collection, all values are zero.
+        /// </summary>
+        /// <param name="bitCount">The number of bits per value: 1, 2, 4 or 8.</param>
+        /// <param name="length">The number of values.</param>
+        /// <exception cref="ArgumentOutOfRangeException">If the bit count is not 1, 2, 4, 8 or the length is less than zero.</exception>
         public BinaryArray(int bitCount, int length)
         {
             ThrowIfIncorrectBitCount(bitCount);
@@ -75,7 +92,11 @@ namespace RedSharp.General.Collections
             BitCount = bitCount;
             Length = length;
 
-            var capacity = (int)Math.Ceiling((double)(bitCount * length) / 8);
+            _maxValue = (1 << bitCount) - 1;
+            _valuesPerByte = 8 / bitCount;
+
+            //in long, because bitCount * length overflows int, the result always fits int (bitCount <= 8)
+            var capacity = (int)(((long)bitCount * length + 7) / 8);
 
             _source = new byte[capacity];
         }
@@ -90,6 +111,7 @@ namespace RedSharp.General.Collections
         /// <br/>4 bit: 15
         /// <br/>8 bit: 255
         /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">If the index is outside of the array or the value is too big for the <see cref="BitCount"/>.</exception>
         public byte this[int index]
         {
             get => Get(index);
@@ -99,12 +121,18 @@ namespace RedSharp.General.Collections
         /// <summary>
         /// Packing schema for the instance
         /// </summary>
-        public int BitCount { get; private set; }
+        public int BitCount { get; }
 
         /// <summary>
         /// The defined number of values that can be packed
         /// </summary>
-        public int Length { get; private set; }
+        public int Length { get; }
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// The same as <see cref="Length"/>.
+        /// </remarks>
+        int IReadOnlyCollection<byte>.Count => Length;
 
         /// <summary>
         /// Number of bytes that used for the packing
@@ -115,7 +143,8 @@ namespace RedSharp.General.Collections
         /// Returns internal buffer for the outside manipulations
         /// </summary>
         /// <remarks>
-        /// Buffer contains packed values
+        /// Buffer contains packed values, see the class remarks for the bit order.
+        /// <br/>Changes via the span are not detected by enumerators.
         /// </remarks>
         public Span<byte> ToSpan()
         {
@@ -123,6 +152,9 @@ namespace RedSharp.General.Collections
         }
 
         /// <inheritdoc/>
+        /// <remarks>
+        /// Throws <see cref="InvalidOperationException"/> if the array is changed via the indexer during enumeration.
+        /// </remarks>
         public IEnumerator<byte> GetEnumerator()
         {
             return new BinaryArrayEnumerator(this);
@@ -131,11 +163,11 @@ namespace RedSharp.General.Collections
         /// <inheritdoc/>
         IEnumerator IEnumerable.GetEnumerator()
         {
-            return new BinaryArrayEnumerator(this);
+            return GetEnumerator();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ThrowIfIncorrectBitCount(int bitCount)
+        private static void ThrowIfIncorrectBitCount(int bitCount)
         {
             switch (bitCount)
             {
@@ -149,30 +181,26 @@ namespace RedSharp.General.Collections
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ThrowIfIndexIsOutOfRange(int index)
+        {
+            //one comparison for both bounds: a negative index becomes a huge uint
+            if ((uint)index >= (uint)Length)
+                throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
         /// <summary>
         /// Gets value from the packed byte
         /// </summary>
         private byte Get(int index)
         {
-            NumericGuard.ThrowIfLessZero(index, nameof(index));
-            NumericGuard.ThrowIfGreaterOrEqual(index, Length, nameof(index));
+            ThrowIfIndexIsOutOfRange(index);
 
-            //uses at least twice, so it is better to cache
-            var pseudoIndex = BitCount * index;
-            var maskShift = pseudoIndex % 8;
+            //no multiplication of the index, so nothing can overflow
+            var byteIndex = index / _valuesPerByte;
+            var shift = (index % _valuesPerByte) * BitCount;
 
-            //whole byte value where the needed value is stored
-            var combinedValue = _source[pseudoIndex / 8];
-
-            //need to remove unneeded values
-            var mask = _maxValues[BitCount] << maskShift;
-
-            //value with incorrect position
-            var unshiftedValue = combinedValue & mask;
-
-            var result = unshiftedValue >> maskShift;
-
-            return (byte)result;
+            return (byte)((_source[byteIndex] >> shift) & _maxValue);
         }
 
         /// <summary>
@@ -180,24 +208,21 @@ namespace RedSharp.General.Collections
         /// </summary>
         private void Set(int index, byte value)
         {
-            NumericGuard.ThrowIfLessZero(index, nameof(index));
-            NumericGuard.ThrowIfGreaterOrEqual(index, Length, nameof(index));
+            ThrowIfIndexIsOutOfRange(index);
 
-            if (value > _maxValues[BitCount])
+            if (value > _maxValue)
                 throw new ArgumentOutOfRangeException(nameof(value), Resource.Exception_IncompatibleValueForBitCount);
 
-            //uses at least twice, so it is better to cache
-            var pseudoIndex = BitCount * index;
-            var maskShift = pseudoIndex % 8;
-            var trueIndex = pseudoIndex / 8;
+            //no multiplication of the index, so nothing can overflow
+            var byteIndex = index / _valuesPerByte;
+            var shift = (index % _valuesPerByte) * BitCount;
 
             //need to remove unneeded values
-            var mask = ~(_maxValues[BitCount] << maskShift);
+            var mask = ~(_maxValue << shift);
 
-            //shift to needed position
-            var shiftedValue = value << maskShift;
+            _source[byteIndex] = (byte)((_source[byteIndex] & mask) | (value << shift));
 
-            _source[trueIndex] = (byte)(_source[trueIndex] & mask | shiftedValue);
+            _version++;
         }
     }
 }

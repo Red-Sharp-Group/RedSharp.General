@@ -1,6 +1,6 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using RedSharp.General.Helpers;
 
 namespace RedSharp.General.Collections.Abstracts
@@ -8,68 +8,129 @@ namespace RedSharp.General.Collections.Abstracts
     /// <summary>
     /// Base class that accumulates comparing functionality in one object.
     /// </summary>
+    /// <remarks>
+    /// Null is always the smallest value (as in <see cref="Comparer{T}.Default"/>),
+    /// so in the descending order nulls go last.
+    /// <br/><see cref="InternalCompare"/> and <see cref="InternalGetHashCode"/> never receive null.
+    /// <br/>Inheritors have to keep <see cref="InternalGetHashCode"/> consistent with <see cref="InternalCompare"/>:
+    /// items that are equal by comparison must have the same hash code.
+    /// </remarks>
     public abstract class ComparerBase<TItem> : IComparer<TItem>, IEqualityComparer<TItem>, IComparer, IEqualityComparer
     {
-        public ComparerBase(bool isAscending = true)
-        {
-            IsAscending = isAscending;
-        }
+        public bool IsAscending { get; }
 
-        public bool IsAscending { get; private set; }
-
+        //=========================================================================//
+        //COMPARING
 
         /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Compare(TItem first, TItem second)
         {
-            var result = InternalCompare(first, second);
+            //for value types the JIT removes these checks
+            if (first == null || second == null)
+                return CompareNulls(first == null, second == null);
 
-            if (!IsAscending)
-                result *= -1;
-
-            return result;
+            //swapping instead of negation: -int.MinValue overflows and stays negative
+            return IsAscending ? InternalCompare(first, second) : InternalCompare(second, first);
         }
 
+        /// <inheritdoc/>
+        /// <exception cref="ArgumentException">If an argument is not null and not <typeparamref name="TItem"/>.</exception>
         int IComparer.Compare(object first, object second)
         {
-            return Compare((TItem)first, (TItem)second);
+            if (first == null || second == null)
+                return CompareNulls(first == null, second == null);
+
+            ArgumentsGuard.ThrowIfNotType(first, out TItem firstItem, nameof(first));
+            ArgumentsGuard.ThrowIfNotType(second, out TItem secondItem, nameof(second));
+
+            return Compare(firstItem, secondItem);
         }
 
+        //=========================================================================//
+        //EQUALITY
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <inheritdoc/>
         public bool Equals(TItem first, TItem second)
         {
             return Compare(first, second) == 0;
         }
 
+        /// <inheritdoc/>
+        /// <exception cref="ArgumentException">If an argument is not null and not <typeparamref name="TItem"/>.</exception>
         bool IEqualityComparer.Equals(object first, object second)
         {
-            return Equals((TItem)first, (TItem)second);
+            return ((IComparer)this).Compare(first, second) == 0;
         }
 
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int GetHashCode(TItem obj)
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Returns 0 for null, as <see cref="EqualityComparer{T}.Default"/> does.
+        /// </remarks>
+        public int GetHashCode(TItem item)
         {
-            return InternalGetHashCode(obj);
+            if (item == null)
+                return 0;
+
+            return InternalGetHashCode(item);
         }
 
-        int IEqualityComparer.GetHashCode(object obj)
+        /// <inheritdoc/>
+        /// <exception cref="ArgumentException">If the argument is not null and not <typeparamref name="TItem"/>.</exception>
+        int IEqualityComparer.GetHashCode(object item)
         {
-            ArgumentsGuard.ThrowIfNotType(obj, out TItem item, nameof(obj));
+            if (item == null)
+                return 0;
 
-            return GetHashCode(item);
+            ArgumentsGuard.ThrowIfNotType(item, out TItem casted, nameof(item));
+
+            return GetHashCode(casted);
         }
 
+        //=========================================================================//
+        //PRIVATE
 
-        /// <inheritdoc cref="Compare"/>
+        /// <summary>
+        /// Null is the smallest value, the order is applied after.
+        /// </summary>
+        private int CompareNulls(bool firstIsNull, bool secondIsNull)
+        {
+            int result;
+
+            if (firstIsNull && secondIsNull)
+                result = 0;
+            else if (firstIsNull)
+                result = -1;
+            else
+                result = 1;
+
+            //result is only -1, 0 or 1, so the negation is safe here
+            return IsAscending ? result : -result;
+        }
+
+        //=========================================================================//
+        //PROTECTED
+
+        protected ComparerBase(bool isAscending = true)
+        {
+            IsAscending = isAscending;
+        }
+
+        /// <summary>
+        /// Compares two items in the ascending order, the descending order is applied by the base class.
+        /// </summary>
+        /// <remarks>
+        /// Never receives null.
+        /// </remarks>
         protected abstract int InternalCompare(TItem first, TItem second);
 
-        /// <inheritdoc cref="GetHashCode"/>
+        /// <summary>
+        /// Returns the hash code of the item, it has to be consistent with <see cref="InternalCompare"/>.
+        /// </summary>
+        /// <remarks>
+        /// Never receives null.
+        /// </remarks>
         protected virtual int InternalGetHashCode(TItem item)
         {
-            ArgumentsGuard.ThrowIfNull(item, nameof(item));
-
             return item.GetHashCode();
         }
     }

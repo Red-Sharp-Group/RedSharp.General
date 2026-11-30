@@ -1,6 +1,5 @@
 ﻿using System;
 using System.ComponentModel;
-using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using RedSharp.General.Abstracts;
@@ -29,39 +28,69 @@ namespace RedSharp.General.Unmanaged.Abstracts
                 throw new Exception(Resource.Exception_IsAlreadyAllocated);
         }
 
+        /// <summary>
+        /// Copies <paramref name="size"/> bytes from <paramref name="source"/> to <paramref name="destination"/>.
+        /// </summary>
+        /// <remarks>
+        /// The memory blocks can overlap.
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected static void Copy(void* destination, void* target, ulong size)
+        protected static void Copy(void* destination, void* source, ulong size)
         {
+#if NETCOREAPP
+            //memmove, the size is already checked by ThrowIfSizeIsTooBig, so it fits nuint
+            NativeMemory.Copy(source, destination, (nuint)size);
+#else
+            var destinationBytes = (byte*)destination;
+            var sourceBytes = (byte*)source;
+
+            //Span length is int, so big blocks are copied by parts
             while (size > 0)
             {
-#if NETCOREAPP
-                var block = (uint)Math.Min(size, uint.MaxValue);
-
-                Unsafe.CopyBlock(destination, target, block);
-
-                size -= block;
-#else
                 var block = (int)Math.Min(size, int.MaxValue);
 
-                var targetSpan = new Span<byte>(target, block);
-                var destinationSpan = new Span<byte>(destination, block);
+                new Span<byte>(sourceBytes, block).CopyTo(new Span<byte>(destinationBytes, block));
 
-                destinationSpan.CopyTo(targetSpan);
-
+                destinationBytes += block;
+                sourceBytes += block;
                 size -= (ulong)block;
-#endif
             }
+#endif
         }
 
         /// <summary>
-        /// Allocates a new piece of memory by given size.
+        /// Fills <paramref name="size"/> bytes with zeros.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        protected static void Clear(void* pointer, ulong size)
+        {
+#if NETCOREAPP
+            NativeMemory.Clear(pointer, (nuint)size);
+#else
+            var bytes = (byte*)pointer;
+
+            //Span length is int, so big blocks are cleared by parts
+            while (size > 0)
+            {
+                var block = (int)Math.Min(size, int.MaxValue);
+
+                new Span<byte>(bytes, block).Clear();
+
+                bytes += block;
+                size -= (ulong)block;
+            }
+#endif
+        }
+
+        /// <summary>
+        /// Allocates a new zeroed piece of memory by given size.
         /// </summary>
         /// <remarks>
         /// <see cref="IsHandleOwner"/> will be true.
         /// </remarks>
         /// <exception cref="Exception">In case when you try to allocate memory twice.</exception>
         /// <exception cref="ArgumentOutOfRangeException">If input size is less of equal zero.</exception>
-        /// <exception cref="Exception">If <see cref="Allocate(int, out int)"/> returns an unexpected value.</exception>
+        /// <exception cref="Exception">If <see cref="Allocate(ulong)"/> returns an unexpected value.</exception>
         /// <exception cref="ObjectDisposedException">If object is disposed.</exception>
         protected virtual void Initialize(ulong size)
         {
@@ -77,7 +106,7 @@ namespace RedSharp.General.Unmanaged.Abstracts
                 throw new Exception(Resource.Exception_AllocationFailed);
 
             Size = size;
-            IsHandleOwner = false;
+            IsHandleOwner = true;
         }
 
         /// <summary>
@@ -90,7 +119,7 @@ namespace RedSharp.General.Unmanaged.Abstracts
         /// <exception cref="ArgumentNullException">If input pointer is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">If input size is less of equal zero.</exception>
         /// <exception cref="ObjectDisposedException">If object is disposed.</exception>
-        /// <exception cref="Exception">If <see cref="Allocate(int, out int)"/> returns an unexpected value.</exception>
+        /// <exception cref="Exception">If <see cref="Allocate(ulong)"/> returns an unexpected value.</exception>
         protected virtual void Initialize(IntPtr pointer, ulong size, bool makeCopy = true)
         {
             ThrowIfDisposed();
@@ -102,13 +131,6 @@ namespace RedSharp.General.Unmanaged.Abstracts
 
             if (makeCopy)
             {
-                UnsafeHandle = pointer;
-                IsHandleOwner = false;
-
-                GC.SuppressFinalize(this);
-            }
-            else
-            {
                 UnsafeHandle = Allocate(size);
 
                 if (UnsafeHandle == IntPtr.Zero)
@@ -118,23 +140,33 @@ namespace RedSharp.General.Unmanaged.Abstracts
 
                 IsHandleOwner = true;
             }
+            else
+            {
+                UnsafeHandle = pointer;
+                IsHandleOwner = false;
+
+                GC.SuppressFinalize(this);
+            }
 
             Size = size;
         }
 
         /// <summary>
-        /// Allocates new piece of memory and frees the previous one.
+        /// Reallocates the piece of memory to the new size, the data is kept.
         /// </summary>
+        /// <remarks>
+        /// If the memory grows, the new part is filled with zeros.
+        /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException">If input size is less of equal zero.</exception>
         /// <exception cref="ObjectDisposedException">If object is disposed.</exception>
-        /// <exception cref="Exception">If <see cref="Allocate(int, out int)"/> returns an unexpected value.</exception>
-        /// <exception cref="Exception">You try reinitialize the piece of memory without owner rights.</exception>
+        /// <exception cref="Exception">If <see cref="Reallocate(IntPtr, ulong)"/> returns an unexpected value.</exception>
+        /// <exception cref="InvalidOperationException">If the object is not the owner of the memory.</exception>
         protected virtual void ReInitialize(ulong newSize)
         {
             ThrowIfDisposed();
 
             if (!IsHandleOwner)
-                throw new Exception("This object is not an owner of memory handle.");
+                throw new InvalidOperationException(Resource.Exception_IsNotHandleOwner);
 
             NumericGuard.ThrowIfLessOrEqualZero(newSize, nameof(newSize));
             UnmanagedGuard.ThrowIfSizeIsTooBig(newSize, nameof(newSize));
@@ -144,12 +176,16 @@ namespace RedSharp.General.Unmanaged.Abstracts
             if (newHandle == IntPtr.Zero)
                 throw new Exception(Resource.Exception_AllocationFailed);
 
+            //realloc does not clear the new part on any platform
+            if (newSize > Size)
+                Clear((byte*)newHandle + Size, newSize - Size);
+
             UnsafeHandle = newHandle;
             Size = newSize;
         }
 
         /// <summary>
-        /// Has to allocate new piece of memory for this object.
+        /// Has to allocate a new zeroed piece of memory for this object.
         /// </summary>
         /// <param name="size">Needed size.</param>
         /// <returns>Pointer to the allocated memory</returns>
@@ -158,7 +194,11 @@ namespace RedSharp.General.Unmanaged.Abstracts
 #if NETCOREAPP
             return new IntPtr(NativeMemory.AllocZeroed((nuint)size));
 #else
-            return Marshal.AllocHGlobal((IntPtr)size);
+            var pointer = Marshal.AllocHGlobal((IntPtr)size);
+
+            Clear(pointer.ToPointer(), size);
+
+            return pointer;
 #endif
         }
 

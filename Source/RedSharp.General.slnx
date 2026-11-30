@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/Tests/">
     <Project Path="RedSharp.General.Tests/RedSharp.General.Tests.csproj" Id="11f40d93-66f7-43d0-a673-fcf80c845123" />
+    <Project Path="RedSharp.General.Collections.Tests/RedSharp.General.Collections.Tests.csproj" />
+    <Project Path="RedSharp.General.Unmanaged.Tests/RedSharp.General.Unmanaged.Tests.csproj" />
   </Folder>
   <Project Path="RedSharp.General.Collections/RedSharp.General.Collections.csproj" />
   <Project Path="RedSharp.General.Unmanaged/RedSharp.General.Unmanaged.csproj" />

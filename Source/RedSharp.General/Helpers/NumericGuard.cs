@@ -26,7 +26,7 @@ namespace RedSharp.General.Helpers
 #endif
         {
             if (value != input)
-                throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsEqual, value, input));
+                throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsNotEqual, value, input));
         }
 
         /// <summary>
@@ -42,7 +42,7 @@ namespace RedSharp.General.Helpers
 #endif
         {
             if (value != input)
-                throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsEqual, value, input));
+                throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsNotEqual, value, input));
         }
 
         /// <summary>
@@ -57,8 +57,8 @@ namespace RedSharp.General.Helpers
         public static void ThrowIfNotEqual(double value, double input, string name)
 #endif
         {
-            if (Math.Abs(value - input) >= double.Epsilon)
-                throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsEqual, value, input));
+            if (value != input)
+                throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsNotEqual, value, input));
         }
 
         //=========================================================================//
@@ -108,7 +108,7 @@ namespace RedSharp.General.Helpers
         public static void ThrowIfEqual(double value, double input, string name)
 #endif
         {
-            if (Math.Abs(value - input) < double.Epsilon)
+            if (value == input)
                 throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsEqual, value, input));
         }
 
@@ -150,6 +150,9 @@ namespace RedSharp.General.Helpers
         /// <summary>
         /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is less then desired.
         /// </summary>
+        /// <remarks>
+        /// <see cref="double.NaN"/> is treated as an invalid value and always throws.
+        /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #if NETCOREAPP
@@ -159,7 +162,7 @@ namespace RedSharp.General.Helpers
         public static void ThrowIfLess(double value, double desired, string name)
 #endif
         {
-            if (value < desired)
+            if (double.IsNaN(value) || value < desired)
                 throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsLess, value, desired));
         }
 
@@ -199,7 +202,7 @@ namespace RedSharp.General.Helpers
         /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is less or equal to desired.
         /// </summary>
         /// <remarks>
-        /// Uses <see cref="double.Epsilon"/> for equal comparison.
+        /// Values are compared exactly, <see cref="double.NaN"/> is treated as an invalid value and always throws.
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -210,7 +213,7 @@ namespace RedSharp.General.Helpers
         public static void ThrowIfLessOrEqual(double value, double desired, string name)
 #endif
         {
-            if (value < desired || Math.Abs(value - desired) < double.Epsilon)
+            if (double.IsNaN(value) || value <= desired)
                 throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsLessOrEqual, value, desired));
         }
 
@@ -252,6 +255,9 @@ namespace RedSharp.General.Helpers
         /// <summary>
         /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is greater than desired.
         /// </summary>
+        /// <remarks>
+        /// <see cref="double.NaN"/> is treated as an invalid value and always throws.
+        /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #if NETCOREAPP
@@ -261,7 +267,7 @@ namespace RedSharp.General.Helpers
         public static void ThrowIfGreater(double value, double desired, string name)
 #endif
         {
-            if (value > desired)
+            if (double.IsNaN(value) || value > desired)
                 throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsGreater, value, desired));
         }
 
@@ -301,7 +307,7 @@ namespace RedSharp.General.Helpers
         /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is greater or equal to desired.
         /// </summary>
         /// <remarks>
-        /// Uses <see cref="double.Epsilon"/> for equal comparison.
+        /// Values are compared exactly, <see cref="double.NaN"/> is treated as an invalid value and always throws.
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -312,7 +318,7 @@ namespace RedSharp.General.Helpers
         public static void ThrowIfGreaterOrEqual(double value, double desired, string name)
 #endif
         {
-            if (value > desired || Math.Abs(value - desired) < double.Epsilon)
+            if (double.IsNaN(value) || value >= desired)
                 throw new ArgumentOutOfRangeException(name, string.Format(Resource.Exception_ValueIsGreaterOrEqual, value, desired));
         }
 
@@ -368,7 +374,7 @@ namespace RedSharp.General.Helpers
         /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is less or equal to 0.
         /// </summary>
         /// <remarks>
-        /// Uses <see cref="ApproximationValue"/> for equal comparison.
+        /// <see cref="double.NaN"/> is treated as an invalid value and always throws.
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -383,7 +389,7 @@ namespace RedSharp.General.Helpers
         }
 
         /// <summary>
-        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input signed integer number is less or equal to 0.
+        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input signed integer number is equal to 0.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -398,7 +404,7 @@ namespace RedSharp.General.Helpers
         }
 
         /// <summary>
-        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input unsigned integer number is less or equal to 0.
+        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input unsigned integer number is equal to 0.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -413,10 +419,10 @@ namespace RedSharp.General.Helpers
         }
 
         /// <summary>
-        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is less or equal to 0.
+        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the input float number is equal to 0.
         /// </summary>
         /// <remarks>
-        /// Uses <see cref="ApproximationValue"/> for equal comparison.
+        /// Values are compared exactly.
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException"/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

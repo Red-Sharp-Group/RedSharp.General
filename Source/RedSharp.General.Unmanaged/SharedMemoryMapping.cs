@@ -1,17 +1,34 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using RedSharp.General.Abstracts;
 using RedSharp.General.Helpers;
+using RedSharp.General.Unmanaged.Abstracts;
 using RedSharp.General.Unmanaged.Helpers;
 using RedSharp.General.Unmanaged.Interfaces;
+using RedSharp.General.Unmanaged.Properties;
 
 namespace RedSharp.General.Unmanaged
 {
-    public unsafe class SharedMemoryMapping : DisposableBase, IUnmanagedMemory
+    /// <summary>
+    /// The view of the <see cref="SharedMemoryObject"/> in the address space of the current process.
+    /// </summary>
+    /// <remarks>
+    /// The mapping owns the view and unmaps it on dispose.
+    /// <br/>The view stays valid even if the <see cref="SharedMemoryObject"/> is disposed. 
+    /// This is not a feature this is an expected behavior from the system itself.
+    /// </remarks>
+    public unsafe class SharedMemoryMapping : UnmanagedHandleBase, IUnmanagedMemory
     {
-        private SharedMemoryObject _owner;
+        /// <summary>
+        /// Keeps the object alive while the view is used:
+        /// on POSIX the creator removes the name (shm_unlink) in its finalizer,
+        /// and then other processes cannot open the object anymore.
+        /// </summary>
+        private readonly SharedMemoryObject _owner;
 
+        /// <exception cref="ArgumentNullException">If the object is null.</exception>
+        /// <exception cref="ObjectDisposedException">If the object is disposed.</exception>
+        /// <exception cref="Win32Exception">If the system call has failed.</exception>
         public SharedMemoryMapping(SharedMemoryObject owner)
         {
             ArgumentsGuard.ThrowIfNull(owner, nameof(owner));
@@ -19,42 +36,61 @@ namespace RedSharp.General.Unmanaged
 
             _owner = owner;
 
+            //the size is fixed on creation, munmap requires the same size as mmap
+            Size = owner.Capacity;
+
             Initialize();
         }
 
-        public override bool IsDisposed => base.IsDisposed || _owner.IsDisposed;
-
         /// <inheritdoc/>
-        public ulong Size => _owner.Capacity;
-
-        /// <inheritdoc/>
-        public bool IsHandleOwner => false;
-
-        /// <inheritdoc/>
-        public IntPtr UnsafeHandle { get; private set; }
+        public ulong Size { get; }
 
         private void Initialize()
         {
 #if NETCOREAPP
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            if (OperatingSystem.IsWindows())
             {
 #endif
-                var pointer = Kernel32.MapViewOfFile(_owner.UnsafeHandle, Kernel32.FILE_MAP_ALL_ACCESS, 0, 0, 0);
+                //0 maps the whole section
+                var pointer = Kernel32.MapViewOfFile(_owner.UnsafeHandle, Kernel32.FILE_MAP_ALL_ACCESS, 0, 0, UIntPtr.Zero);
 
                 if (pointer == IntPtr.Zero)
                     throw new Win32Exception(Marshal.GetLastWin32Error());
 
-                UnsafeHandle = pointer;
+                SetHandle(pointer, isOwner: true);
 #if NETCOREAPP
             }
             else
             {
-                var pointer = Libc.MMap(nint.Zero, _owner.Capacity, Libc.PROT_READ | Libc.PROT_WRITE, Libc.MAP_SHARED, _owner.UnsafeHandle, 0);
+                var pointer = Libc.MMap(nint.Zero, (nuint)Size, Libc.PROT_READ | Libc.PROT_WRITE, Libc.MAP_SHARED, (int)_owner.UnsafeHandle, 0);
 
-                if (pointer == nint.Zero)
-                    throw new Exception($"Failed to map shared memory object: {Libc.ErrNo()}");
+                if (pointer == Libc.MAP_FAILED)
+                {
+                    var error = Marshal.GetLastPInvokeError();
 
-                UnsafeHandle = pointer;
+                    throw new Win32Exception(error, string.Format(Resource.Exception_PosixCannotMapSharedObject, Marshal.GetPInvokeErrorMessage(error)));
+                }
+
+                SetHandle(pointer, isOwner: true);
+            }
+#endif
+        }
+
+        //=========================================================================//
+        //DISPOSING
+
+        protected override void FreeHandle(IntPtr handle)
+        {
+#if NETCOREAPP
+            if (OperatingSystem.IsWindows())
+            {
+#endif
+                Kernel32.UnmapViewOfFile(handle);
+#if NETCOREAPP
+            }
+            else
+            {
+                Libc.MUnmap(handle, (nuint)Size);
             }
 #endif
         }

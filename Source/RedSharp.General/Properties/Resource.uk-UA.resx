@@ -103,6 +103,9 @@
   <data name="Exception_WrongObjectType" xml:space="preserve">
     <value>Об'єкт має некоректний тип.</value>
   </data>
+  <data name="Exception_ValueIsNotEqual" xml:space="preserve">
+    <value>Вхідне значення: {0} - має дорівнювати {1}.</value>
+  </data>
   <data name="Exception_ValueIsEqual" xml:space="preserve">
     <value>Вхідне значення: {0} - не може дорівнювати {1}.</value>
   </data>

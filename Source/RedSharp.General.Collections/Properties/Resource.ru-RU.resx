@@ -115,4 +115,16 @@
   <data name="Exception_IncompatibleValueForBitCount" xml:space="preserve">
     <value>Значение больше чем максимальное для выбранной битности.</value>
   </data>
+  <data name="Exception_CollectionWasModified" xml:space="preserve">
+    <value>Коллекция была изменена, перечисление не может быть продолжено.</value>
+  </data>
+  <data name="Exception_KeyAlreadyExists" xml:space="preserve">
+    <value>Элемент с таким ключом уже был добавлен.</value>
+  </data>
+  <data name="Exception_TableRecordIsRemoved" xml:space="preserve">
+    <value>Запись была удалена из таблицы, её больше нельзя использовать.</value>
+  </data>
+  <data name="Exception_StreamCannotBeEnumeratedAgain" xml:space="preserve">
+    <value>Поток не поддерживает перемотку, его можно перечислить только один раз.</value>
+  </data>
 </root>
