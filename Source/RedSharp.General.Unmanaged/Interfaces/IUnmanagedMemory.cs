@@ -1,4 +1,6 @@
-﻿namespace RedSharp.General.Unmanaged.Interfaces
+﻿using System;
+
+namespace RedSharp.General.Unmanaged.Interfaces
 {
     /// <summary>
     /// Wraps the native structure. Extends the <see cref="IUnmanagedHandle"/> interface.
@@ -10,7 +12,7 @@
         /// </summary>
         /// <remarks>
         /// Structure size is in bytes.
-        /// <br/>I understand that the ulong is not a convenient at all, but still it more likely to work with other than <see cref="nuint"/>.
+        /// <br/>I understand that the ulong is not a convenient at all, but still it more likely to work with other than <see cref="IntPtr"/>.
         /// </remarks>
         ulong Size { get; }        
     }
