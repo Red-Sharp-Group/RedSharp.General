@@ -13,6 +13,7 @@
     <Description>Safe wrappers over unmanaged memory: typed structure views with offsets, buffers, lists and streams in native memory, and memory shared between processes on Windows, Linux and macOS. Works on .NET Framework 4.8 (shared memory on Windows only) and .NET 8.</Description>
     <PackageIcon>PackageIcon.png</PackageIcon>
     <PackageReadmeFile>PackageReadme.md</PackageReadmeFile>
+    <PackageReleaseNotes>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/PackageChangelog.md'))</PackageReleaseNotes>
     <PackageTags>memory;unmanaged;unmanaged-memory;native-memory;shared-memory;interop;unsafe;struct;ipc;mmap</PackageTags>
   </PropertyGroup>
 

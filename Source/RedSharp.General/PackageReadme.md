@@ -6,8 +6,8 @@ Available for `.Net Framework 4.8`, `.Net Standard 2.0` and `.Net 8`.
 
 What is inside:
 
-- `DisposableBase` - the Dispose pattern, written once, so you stop writing it again.
-- `NotifyingDisposableBase` - the same, plus events that tell you when an object dies.
+- `DisposableBaseSlim`, `DisposableBase` - the Dispose pattern, written once, so you stop writing it again. Without a finalizer and with one.
+- `NotifyingDisposableBaseSlim`, `NotifyingDisposableBase` - the same, plus events that tell you when an object dies.
 - `ArgumentsGuard`, `NumericGuard` - argument checks in one line.
 - `ArgumentsDebug`, `NumericDebug` - the same checks, but only in Debug builds.
 - `InvokeSafe` - raise an event without letting one bad subscriber ruin it for everybody.
@@ -16,12 +16,17 @@ That is all. Details below.
 
 ---
 
-## DisposableBase
+## DisposableBaseSlim and DisposableBase
 
 You need `IDisposable`. You do not need to write it by hand for the fortieth time.
 
+There are two base classes. Pick by one question: **does your class hold a raw pointer or handle itself?**
+
+- **No** - it holds streams, sockets, other disposable objects. Take `DisposableBaseSlim`. This is most classes.
+- **Yes** - native memory, an `IntPtr` from a native library. Take `DisposableBase`. It has a finalizer.
+
 ```csharp
-public class Connection : DisposableBase
+public class Connection : DisposableBaseSlim
 {
     private readonly Socket _socket = new Socket(/* ... */);
 
@@ -36,47 +41,71 @@ public class Connection : DisposableBase
     {
         base.InternalDispose(manual);
 
-        //managed objects are touched only on a manual dispose, never from the finalizer
-        if (manual)
-            _socket.Dispose();
+        _socket.Dispose();
     }
 }
 ```
 
-What you get:
+```csharp
+public class NativeBlock : DisposableBase
+{
+    private IntPtr _memory = Marshal.AllocHGlobal(1024);
+
+    protected override void InternalDispose(bool manual)
+    {
+        base.InternalDispose(manual);
+
+        //a raw pointer is freed always, even from the finalizer
+        Marshal.FreeHGlobal(_memory);
+
+        _memory = IntPtr.Zero;
+    }
+}
+```
+
+What you get from both:
 
 - **Dispose runs once.** Call it twice, call it from two threads at once - the cleanup still happens exactly one time.
-- **There is a finalizer.** If somebody forgets to call `Dispose`, the finalizer calls `InternalDispose(false)`. When `manual` is false, leave other managed objects alone: they may already be gone.
 - **`IsDisposed`** tells you whether the object is finished. It comes from the `IIndicateObjectDisposed` interface, so other code can ask too.
 - **`ThrowIfDisposed()`** throws `ObjectDisposedException`. Put it at the start of methods that must not work on a dead object.
+
+The difference:
+
+- **`DisposableBaseSlim` has no finalizer.** If nobody calls `Dispose`, your `InternalDispose` is never called. That is fine: the socket has its own finalizer and cleans up after itself. In exchange the object is cheap - the garbage collector takes it in one pass.
+- **`DisposableBase` has a finalizer.** If somebody forgets `Dispose`, the finalizer calls `InternalDispose(false)`. When `manual` is false, free your raw resources and leave other managed objects alone: they may already be gone. The price: every such object is registered for finalization, and a forgotten one lives through one more garbage collection.
 
 Things you should know:
 
 - **Exceptions in `InternalDispose` are caught.** They go to `Trace`, not to the caller. Dispose is not the place to crash an application. If you need to know about them, watch the trace output.
-- **No unmanaged resources? Turn the finalizer off.** Call `GC.SuppressFinalize(this)` in your constructor. The object is then collected faster, and nothing is lost.
+- **Not sure? Take `DisposableBaseSlim`.** A finalizer is needed only where your class is the last line of defence for a raw resource. If the resource is wrapped in something that has its own finalizer (`SafeHandle`, `Stream`, `Socket`), that something is the last line, not you.
 
-## NotifyingDisposableBase
+## NotifyingDisposableBaseSlim and NotifyingDisposableBase
 
-The same base class, with two events:
+The same pair of base classes, with two events:
 
 - `Disposing` - before the cleanup.
 - `Disposed` - after it.
 
 ```csharp
-var connection = new Connection();
+//the same NativeBlock as above, but based on NotifyingDisposableBase
+var block = new NativeBlock();
 
-connection.Disposed += (sender, args) =>
+block.Disposed += (sender, args) =>
 {
     if (!args.IsManual)
-        Console.WriteLine("Somebody forgot to dispose the connection.");
+        Trace.WriteLine("Somebody forgot to dispose the block.");
 };
 ```
 
 `DisposeEventArgs.IsManual` is true when `Dispose()` was called, and false when the finalizer did the job. A false value usually means a bug somewhere: an object was left to rot.
 
+The Slim version has no finalizer, so it raises the events only from `Dispose()`, and `IsManual` is always true. A forgotten Slim object just goes away quietly, no events.
+
 Exceptions in subscribers are caught and traced, they do not stop the dispose.
 
-Be careful: when the finalizer disposes the object, the events are raised **on the finalizer thread**. Keep those handlers short and do not touch other managed objects there.
+Be careful: when the finalizer of `NotifyingDisposableBase` disposes the object, the events are raised **on the finalizer thread**. Keep those handlers short and do not touch other managed objects there.
+
+One more thing. `NotifyingDisposableBase` is **not** a `DisposableBase`: a class cannot have two parents. If you need to ask "is this thing disposable and is it dead", ask `IIndicateObjectDisposed`, not the class.
 
 There are also interfaces, if you want to give these events to your own classes without the base class: `INotifyObjectDisposing`, `INotifyObjectDisposed`, `IIndicateObjectDisposed`.
 

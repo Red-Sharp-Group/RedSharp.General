@@ -208,6 +208,7 @@ namespace RedSharp.General.Unmanaged.Abstracts
         /// <remarks>
         /// Algorithm guarantees that the pointer is valid. 
         /// </remarks>
+        /// <param name="pointer">The pointer to the existing memory, it becomes invalid after the call.</param>
         /// <param name="size">New size.</param>
         /// <returns>Pointer to the allocated memory</returns>
         protected virtual IntPtr Reallocate(IntPtr pointer, ulong size)

@@ -19,7 +19,7 @@ namespace RedSharp.General.Unmanaged
         /// <param name="name">
         /// The name of the object.
         /// <br/>On POSIX the name is converted to "/name" format, cannot contain other slashes
-        /// and cannot be longer than <see cref="Libc.MacOS_ShmNameMaxLength"/> on macOS.
+        /// and cannot be longer than 31 characters on macOS (<c>Libc.MacOS_ShmNameMaxLength</c>).
         /// </param>
         /// <param name="capacity">
         /// The size of the new object or the minimal size of the existing one.
