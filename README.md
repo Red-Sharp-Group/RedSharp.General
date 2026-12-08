@@ -22,7 +22,7 @@ RedSharp.General is a general-purpose library that provides a set of utility cla
 
 The main things:
 
-- `DisposableBase` - the Dispose pattern, written once. Runs once, even from two threads, and has a finalizer for those who forget.
+- `DisposableBaseSlim`, `DisposableBase` - the Dispose pattern, written once. Runs once, even from two threads. The Slim one is cheap and has no finalizer, the other has one for those who forget.
 - `ArgumentsGuard`, `NumericGuard` - argument checks in one line. On `.Net 8` the parameter name is filled in by the compiler.
 - `ArgumentsDebug`, `NumericDebug` - the same checks, removed from Release builds by the compiler.
 - `InvokeSafe` - raises an event so that one bad subscriber does not ruin it for everybody.

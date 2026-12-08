@@ -22,9 +22,9 @@ namespace RedSharp.General.Collections
     /// <br/>The wrapper is not thread safe.
     /// </remarks>
 #if NETCOREAPP
-    public class EnumerableStreamWrapper : DisposableBase, IEnumerable<byte>, IAsyncEnumerable<byte>
+    public class EnumerableStreamWrapper : DisposableBaseSlim, IEnumerable<byte>, IAsyncEnumerable<byte>
 #else
-    public class EnumerableStreamWrapper : DisposableBase, IEnumerable<byte>
+    public class EnumerableStreamWrapper : DisposableBaseSlim, IEnumerable<byte>
 #endif
     {
         /// <summary>
@@ -189,9 +189,6 @@ namespace RedSharp.General.Collections
             _leaveOpen = leaveOpen;
 
             _startPosition = stream.CanSeek ? stream.Position : -1;
-
-            //the wrapper has no unmanaged resources, the stream has its own finalization
-            GC.SuppressFinalize(this);
         }
 
         /// <inheritdoc/>

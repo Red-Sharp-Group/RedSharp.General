@@ -1,26 +1,21 @@
-﻿using System;
-using RedSharp.General.Helpers;
-using RedSharp.General.Interfaces;
-using RedSharp.General.Models;
-
-namespace RedSharp.General.Abstracts
+﻿namespace RedSharp.General.Abstracts
 {
-    public abstract class NotifyingDisposableBase : DisposableBase, INotifyObjectDisposing, INotifyObjectDisposed
+    /// <summary>
+    /// <see cref="DisposableBase"/> with events before and after disposing, WITH a finalizer.
+    /// </summary>
+    /// <remarks>
+    /// If the object is disposed by the finalizer, the events are raised with <see cref="Models.DisposeEventArgs.IsManual"/> false
+    /// and ON THE FINALIZER THREAD: keep such handlers short and do not touch other managed objects there.
+    /// <br/>It is not a <see cref="DisposableBase"/> (one class cannot have two bases),
+    /// check <see cref="Interfaces.IIndicateObjectDisposed"/> or <see cref="System.IDisposable"/> instead of the type.
+    /// <br/>See <see cref="DisposableBase"/> and <see cref="NotifyingDisposableBaseSlim"/> to choose between the two.
+    /// </remarks>
+    public abstract class NotifyingDisposableBase : NotifyingDisposableBaseSlim
     {
-        /// <inheritdoc/>
-        public event EventHandler<DisposeEventArgs> Disposing;
-
-        /// <inheritdoc/>
-        public event EventHandler<DisposeEventArgs> Disposed;
-
-        /// <inheritdoc/>
-        protected internal override void SafeDispose(bool manual)
+        ~NotifyingDisposableBase()
         {
-            Disposing.InvokeSafe(this, manual ? DisposeEventArgs.Manually : DisposeEventArgs.Finalized);
-
-            base.SafeDispose(manual);
-
-            Disposed.InvokeSafe(this, manual ? DisposeEventArgs.Manually : DisposeEventArgs.Finalized);
+            if (TryBeginDispose())
+                SafeDispose(false);
         }
     }
 }

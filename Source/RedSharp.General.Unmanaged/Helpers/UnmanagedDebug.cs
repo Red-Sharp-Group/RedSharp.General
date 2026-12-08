@@ -54,7 +54,7 @@ namespace RedSharp.General.Unmanaged.Helpers
 #endif
             => UnmanagedGuard.ThrowIfSizeIsTooBig(value, name);
 
-        /// <inheritdoc cref="UnmanagedGuard.ThrowIfPointerIsOutOfRange(nint, ulong, nint, ulong, string)"/>
+        /// <inheritdoc cref="UnmanagedGuard.ThrowIfPointerIsOutOfRange(void*, ulong, void*, ulong, string)"/>
         [Conditional(ConditionDebug)]
         [Conditional(ConditionForce)]
 #if NETCOREAPP
@@ -66,7 +66,7 @@ namespace RedSharp.General.Unmanaged.Helpers
 #endif
             => UnmanagedGuard.ThrowIfPointerIsOutOfRange(targetPointer, targetSize, verifiablePointer, verifiableSize, name);
 
-        /// <inheritdoc cref="UnmanagedGuard.ThrowIfPointerIsOutOfRange(void*, ulong, void*, ulong, string)"/>
+        /// <inheritdoc cref="UnmanagedGuard.ThrowIfPointerIsOutOfRange(IntPtr, ulong, IntPtr, ulong, string)"/>
         [Conditional(ConditionDebug)]
         [Conditional(ConditionForce)]
 #if NETCOREAPP
